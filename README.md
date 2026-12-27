@@ -18,6 +18,8 @@ builds `LiteBench.html` again.
 The program starts with a sample
 database, a small university library, so that every screen has something to show. Its members and loans are invented.
 
+A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavuzu.pdf](docs/LiteBench-kullanim-kilavuzu.pdf) (Turkish).
+
 ## What it does
 
 | DB Browser for SQLite | In LiteBench |
