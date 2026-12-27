@@ -92,6 +92,35 @@ const SqlText = (() => {
     return Uint8Array.from(clean.match(/../g) || [], h => parseInt(h, 16));
   }
 
-  return { tokenize, splitStatements, ident, literal, realText, toHex, fromHex };
+  /** Lays out SQL: one clause per line, one column per line in long lists, keywords in capitals. */
+  function format(sql) {
+    const BREAK = /^(SELECT|FROM|WHERE|GROUP|HAVING|ORDER|LIMIT|UNION|EXCEPT|INTERSECT|VALUES|SET|RETURNING|LEFT|RIGHT|INNER|CROSS|FULL|NATURAL|JOIN|ON|AND|OR)$/;
+    return splitStatements(sql).map(s => {
+      if (/^CREATE$/.test(s.keyword)) return s.sql + ';';       // definitions are kept as they were written
+      let out = '', depth = 0, before = '', between = false;
+      const stack = [];
+      const line = extra => { out = out.trimEnd() + '\n' + '  '.repeat(stack.length + (extra || 0)); };
+      for (const t of tokenize(s.sql)) {
+        if (t.kind === 'space') { if (out && !/[\s(]$/.test(out)) out += ' '; continue; }
+        const word = t.kind === 'keyword' ? t.text.toUpperCase() : '';
+        if (t.kind === 'comment') { out += t.text; if (t.text.startsWith('--')) line(); continue; }
+        if (word === 'BETWEEN') between = true;
+        if (t.text === '(') { depth++; out += '('; before = '('; continue; }
+        if (t.text === ')') { if (stack.at(-1) === depth) { stack.pop(); line(); } depth--; out = out.replace(/ $/, '') + ')'; before = ')'; continue; }
+        const inBrackets = depth > (stack.at(-1) || 0);
+        if (word === 'SELECT' && before === '(') { stack.push(depth); line(); }
+        else if (BREAK.test(word) && out.trim() && !inBrackets && !(word === 'AND' && between) && !(word === 'JOIN' && /^(LEFT|RIGHT|INNER|CROSS|FULL|NATURAL|OUTER)$/.test(before)) && !(word === 'ON' && before === 'CONFLICT') && !(word === 'FROM' && before === 'DISTINCT') && before !== 'BY') {
+          if (!(word === 'SELECT' && /^(EXPLAIN|PLAN|ALL|AS)$/.test(before)) && !(word === 'ON')) line(/^(AND|OR)$/.test(word) ? 1 : 0);
+        }
+        if (word === 'AND') between = false;
+        out += word || t.text;
+        if (t.text === ',' && !inBrackets) line(1);
+        before = word || t.text;
+      }
+      return out.trimEnd() + ';';
+    }).join('\n\n') + '\n';
+  }
+
+  return { KEYWORDS, format, tokenize, splitStatements, ident, literal, realText, toHex, fromHex };
 })();
 if (typeof module !== 'undefined') module.exports = SqlText;

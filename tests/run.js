@@ -1,6 +1,8 @@
 /* Run with:  node tests/run.js      Tests of the model (no browser needed). */
 const assert = require('node:assert/strict');
-const SqlText = require('../js/sqltext.js'), Csv = require('../js/csv.js'), Database = require('../js/database.js');
+const SqlText = require('../js/sqltext.js'), Csv = require('../js/csv.js'), Database = require('../js/database.js'), Ddl = require('../js/ddl.js');
+const Cipher = require('../js/cipher.js'), Analysis = require('../js/analysis.js');
+const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const Sample = require('../js/sample.js');
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
@@ -112,7 +114,7 @@ test('filters', () => {
   assert.equal(names('name', "' OR 1=1 --"), '');
 });
 test('sorting, paging and total', () => {
-  const db = people(), page = db.browse('p', { sort: 'id', descending: true, limit: 2, offset: 1 });
+  const db = people(), page = db.browse('p', { sort: [{ name: 'id', descending: true }], limit: 2, offset: 1 });
   assert.equal(page.total, 3);
   assert.deepEqual(page.rows.map(r => r[0]), [2n, 1n]);
   assert.deepEqual(page.keys, [[2n], [1n]]);
@@ -149,15 +151,15 @@ test('insert and delete rows', () => {
 
 test('CREATE TABLE builder', () => {
   const db = empty();
-  db.runSchema(Database.createTableSql('dept', [{ name: 'id', type: 'INTEGER', pk: true, ai: true }, { name: 'n', type: 'TEXT', dflt: "it's", unique: true }]));
-  db.runSchema(Database.createTableSql('emp "x"', [
+  db.runSchema(Ddl.build('dept', [{ name: 'id', type: 'INTEGER', pk: true, ai: true }, { name: 'n', type: 'TEXT', dflt: "it's", unique: true }]));
+  db.runSchema(Ddl.build('emp "x"', [
     { name: 'a', type: 'INTEGER', pk: true }, { name: 'b', type: 'INTEGER', pk: true, fk: { table: 'dept', column: 'id' } },
     { name: 'age', type: 'INTEGER', check: 'age > 17', dflt: '18' }]));
   script(db, 'INSERT INTO dept DEFAULT VALUES');
   assert.equal(db.value('SELECT n FROM dept'), "it's");
   assert.throws(() => script(db, 'INSERT INTO "emp ""x""" VALUES (1, 99, 20)'), /FOREIGN KEY/);
   assert.throws(() => script(db, 'INSERT INTO "emp ""x""" VALUES (1, 1, 3)'), /CHECK/);
-  assert.throws(() => Database.createTableSql('t', [{ name: 'a', type: 'TEXT', pk: true, ai: true }]));
+  assert.throws(() => Ddl.build('t', [{ name: 'a', type: 'TEXT', pk: true, ai: true }]));
 });
 test('CREATE INDEX builder', () => {
   const db = people();
@@ -167,9 +169,9 @@ test('CREATE INDEX builder', () => {
 
 test('CSV import is all or nothing', () => {
   const db = people();
-  db.importCsv('c', ['n', 'zip'], [['1', '06100'], ['2', '']], { types: ['INTEGER', 'TEXT'] });
+  db.importRows('c', ['n', 'zip'], [['1', '06100'], ['2', '']], { types: ['INTEGER', 'TEXT'] });
   assert.deepEqual(db.query('SELECT * FROM c').rows, [[1n, '06100'], [2n, null]]);
-  assert.throws(() => db.importCsv('p', ['id', 'name'], [['10', 'ok'], ['1', 'duplicate']]), /Row 2/);
+  assert.throws(() => db.importRows('p', ['id', 'name'], [['10', 'ok'], ['1', 'duplicate']]), /Row 2/);
   assert.equal(db.value('SELECT count(*) FROM p'), 3n);
 });
 test('SQL dump of the sample database restores an identical database', () => {
@@ -190,11 +192,185 @@ test('a file that is not a database is refused', () => {
   assert.throws(() => new Database(SQL, new Uint8Array(2000).fill(65)));
 });
 
-require('../vendor/sql-wasm-inline.js')().then(lib => {
+test('undo and redo, step by step', () => {
+  const db = people(), info = db.describe('p'), names = () => db.query('SELECT name FROM p ORDER BY id').rows.join();
+  db.updateCell(info, [1n], 'name', 'A'); db.insertRow(info, { name: 'B' }); script(db, 'DELETE FROM p WHERE id = 2; SELECT 1');
+  assert.equal(db.steps.length, 3);
+  assert.equal(names(), 'A,100%,B');
+  db.undo(); assert.equal(names(), 'A,Ece,100%,B');
+  db.undo(2); assert.equal(names(), 'Ada,Ece,100%'); assert.ok(!db.pending);
+  db.redo(); db.redo(); db.redo(); assert.equal(names(), 'A,100%,B'); assert.equal(db.undone.length, 0);
+  db.commit(); assert.equal(db.steps.length, 0);
+});
+test('hundreds of steps are merged but can still be reverted', () => {
+  const db = people();
+  for (let i = 0; i < 450; i++) db.updateCell(db.describe('p'), [1n], 'name', 'n' + i);
+  assert.ok(db.merged && db.steps.length <= 200);
+  db.undo(200); assert.ok(db.pending); db.revert(); assert.equal(db.value('SELECT name FROM p WHERE id=1'), 'Ada');
+});
+test('read-only databases cannot be changed', () => {
+  const db = new Database(SQL, people().toBytes(), 'x', { readOnly: true });
+  assert.throws(() => script(db, 'DELETE FROM p')); assert.throws(() => script(db, 'PRAGMA query_only = 0'));
+  assert.throws(() => db.change(() => {}), /read-only/); assert.equal(script(db, 'SELECT * FROM p')[0].rows.length, 3);
+});
+
+const TRICKY = `CREATE TABLE "my table" (id INTEGER PRIMARY KEY AUTOINCREMENT, -- the key
+  [first name] TEXT NOT NULL DEFAULT 'a,b' COLLATE NOCASE, price DECIMAL(10, 2) DEFAULT -1.5 CHECK (price > (-2)),
+  code TEXT CONSTRAINT code_len CHECK (length(code) < 9), dept INT REFERENCES dept(id) ON DELETE SET NULL ON UPDATE CASCADE,
+  twice GENERATED ALWAYS AS (price * 2) STORED, note UNIQUE ON CONFLICT IGNORE, CONSTRAINT u UNIQUE (code, dept), CHECK (price <> 7))`;
+test('CREATE TABLE is read completely', () => {
+  const t = Ddl.parse(TRICKY), f = n => t.fields.find(x => x.name === n);
+  assert.equal(t.name, 'my table'); assert.equal(t.fields.length, 7);
+  assert.ok(f('id').pk && f('id').ai);
+  assert.deepEqual([f('first name').dflt, f('first name').collate, f('first name').notnull], ["'a,b'", 'NOCASE', true]);
+  assert.deepEqual([f('price').type, f('price').dflt, f('price').check], ['DECIMAL(10, 2)', '-1.5', 'price > (-2)']);
+  assert.equal(f('code').extra, 'CONSTRAINT code_len CHECK (length(code) < 9)');
+  assert.deepEqual(f('dept').fk, { table: 'dept', column: 'id', rest: 'ON DELETE SET NULL ON UPDATE CASCADE' });
+  assert.equal(f('twice').extra, 'GENERATED ALWAYS AS (price * 2) STORED'); assert.equal(f('note').extra, 'UNIQUE ON CONFLICT IGNORE');
+  assert.equal(t.constraints.length, 2);
+  const again = Ddl.build(t.name, t.fields, t);
+  assert.equal(Ddl.build(t.name, Ddl.parse(again).fields, Ddl.parse(again)), again);
+  const db = empty(); script(db, 'CREATE TABLE dept(id INTEGER PRIMARY KEY)'); db.runSchema(again);
+});
+test('modify table: types, order, names and rules change, rows and references stay', () => {
+  const db = empty();
+  script(db, `CREATE TABLE parent(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, size TEXT, old TEXT);
+    CREATE TABLE child(id INTEGER PRIMARY KEY, p INTEGER REFERENCES parent(id) ON DELETE CASCADE);
+    CREATE INDEX by_size ON parent(size); CREATE VIEW v AS SELECT name FROM parent;
+    CREATE TRIGGER tr AFTER INSERT ON parent BEGIN INSERT INTO child(p) VALUES (NEW.id); END;
+    INSERT INTO parent(name, size) VALUES ('a', '10'), ('b', '9'); DELETE FROM parent WHERE id = 2`); db.commit();
+  const t = Ddl.parse(db.value("SELECT sql FROM sqlite_master WHERE name = 'parent'"));
+  t.fields.forEach(f => { f.original = f.name; });
+  const [id, name, size] = t.fields;
+  size.type = 'INTEGER'; size.check = 'size > 0'; name.name = 'title';
+  t.fields = [id, size, name, { name: 'extra', type: 'TEXT', dflt: 'x' }]; t.name = 'mother';
+  db.alterTable('parent', t); db.commit();
+  assert.deepEqual(db.query('SELECT * FROM mother').rows, [[1n, 10n, 'a', 'x']]);
+  assert.equal(db.value('SELECT count(*) FROM child'), 1n);
+  assert.equal(db.value('SELECT title FROM v'), 'a');
+  assert.match(db.value("SELECT sql FROM sqlite_master WHERE name = 'child'"), /mother/);
+  assert.equal(db.objects().filter(o => ['by_size', 'tr'].includes(o.name)).length, 2);
+  assert.equal(db.value("SELECT seq FROM sqlite_sequence WHERE name = 'mother'"), 2n);      // id 2 is not given out again
+  assert.throws(() => script(db, 'INSERT INTO mother(size) VALUES (-1)'), /CHECK/);
+  assert.equal(db.value('PRAGMA integrity_check'), 'ok');
+  assert.equal(new Database(SQL, db.toBytes()).value('SELECT count(*) FROM mother'), 1n);
+});
+test('modify table: a change that does not fit leaves everything as it was', () => {
+  const db = people(), before = db.dump(), t = Ddl.parse(db.value("SELECT sql FROM sqlite_master WHERE name = 'p'"));
+  t.fields.forEach(f => { f.original = f.name; }); t.fields.find(f => f.name === 'score').notnull = true;
+  assert.throws(() => db.alterTable('p', t), /NOT NULL/);
+  assert.equal(db.dump(), before); assert.ok(!db.pending);
+});
+test('modify table keeps rowids that no column shows', () => {
+  const db = empty(); script(db, "CREATE TABLE t(a TEXT); INSERT INTO t(rowid, a) VALUES (7, 'x')");
+  const t = Ddl.parse('CREATE TABLE t(a TEXT)'); t.fields[0].original = 'a'; t.fields[0].notnull = true;
+  db.alterTable('t', t); assert.equal(db.value('SELECT rowid FROM t'), 7n);
+});
+
+test('attached databases: join, browse, edit, save, detach', () => {
+  const db = people(), other = empty(); script(other, "CREATE TABLE city(zip TEXT, n TEXT); INSERT INTO city VALUES ('007', 'Adana')"); other.commit();
+  db.attach('geo', 'geo.db', other.toBytes());
+  assert.equal(db.value('SELECT n FROM p JOIN geo.city USING (zip)'), 'Adana');
+  const name = db.tableNames().find(n => n.includes('city')), page = db.browse(name);
+  assert.equal(Database.label(name), 'geo.city');
+  db.updateCell(page.info, page.keys[0], 'n', 'Mersin'); db.undo(); db.redo(); db.commit();
+  assert.equal(new Database(SQL, db.attached[0].source.toBytes()).value('SELECT n FROM city'), 'Mersin');
+  db.detach('geo'); assert.equal(db.tableNames().length, 1);
+});
+
+test('SQLCipher: files travel both ways between LiteBench and the real SQLCipher', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-')), py = code => execFileSync('python3', ['-c', code], { cwd: dir, encoding: 'utf8' }).trim();
+  try { py('import sqlcipher3'); } catch { console.log('        (skipped: pip install sqlcipher3-binary)'); return; }
+  const db = empty(); db.importSql(Sample.sql); db.commit(); db.setPragma('user_version', 5);
+  const ready = db.withReserve(80, 4096);
+  assert.equal(ready.dump(), db.dump()); assert.equal(ready.value('PRAGMA integrity_check'), 'ok');
+  fs.writeFileSync(path.join(dir, 'ours.db'), await Cipher.encrypt(ready.toBytes(), 'şifre 1'));
+  assert.equal(py(`import sqlcipher3 as s
+c=s.connect('ours.db');c.execute("PRAGMA key='şifre 1'")
+print(c.execute('PRAGMA integrity_check').fetchone()[0], c.execute('SELECT count(*) FROM loans').fetchone()[0], c.execute('PRAGMA user_version').fetchone()[0], c.execute('PRAGMA cipher_integrity_check').fetchall())`), 'ok 420 5 []');
+  for (const version of [4, 3]) {
+    py(`import sqlcipher3 as s
+c=s.connect('theirs${version}.db');c.execute("PRAGMA key='abc'");c.execute('PRAGMA cipher_compatibility=${version}')
+c.execute('CREATE TABLE t(a)');c.executemany('INSERT INTO t VALUES (?)',[('x'*i,) for i in range(300)]);c.commit()`);
+    const file = new Uint8Array(fs.readFileSync(path.join(dir, `theirs${version}.db`)));
+    const { bytes, options } = await Cipher.decrypt(file, 'abc');
+    const back = new Database(SQL, bytes);
+    assert.equal(options.version, version); assert.equal(back.value('SELECT sum(length(a)) FROM t'), 44850n); assert.equal(back.value('PRAGMA integrity_check'), 'ok');
+    assert.equal((await Cipher.decrypt(await Cipher.encrypt(back.toBytes(), 'abc', options), 'abc')).options.version, version);
+    await assert.rejects(Cipher.decrypt(file, 'wrong'), /Wrong password/);
+  }
+});
+
+test('regular expressions in filters and SQL, conditional format rules', () => {
+  const db = people();
+  assert.equal(db.browse('p', { filters: { name: '/^[AE]/' } }).total, 2);
+  assert.equal(db.browse('p', { anywhere: '34' }).total, 2);
+  assert.equal(db.value("SELECT count(*) FROM p WHERE name REGEXP '^A'"), 1n);
+  assert.equal(db.browse('p', { display: { name: 'upper(%1)' } }).shown[0].name, 'ADA');
+  for (const [rule, v, want] of [['>5', 10n, true], ['>5', 4.5, false], ['=NULL', null, true], ['5~10', 7n, true], ['a', 'BAC', true], ['<>x', 'x', false], ['/^b/', 'abc', false], ['', null, true]]) assert.equal(Database.matches(rule, v), want, rule);
+});
+test('import: conflicts, defaults and missing values', () => {
+  const db = empty(); script(db, "CREATE TABLE t(id INTEGER PRIMARY KEY, a TEXT NOT NULL DEFAULT 'dflt', b TEXT)"); db.commit();
+  const rows = [['1', 'x', ''], ['1', 'y', 'q'], ['2', '', 'z']];
+  assert.equal(db.importRows('t', ['id', 'a', 'b'], rows, { conflict: 'IGNORE', emptyAs: 'default' }), 2);
+  assert.deepEqual(db.query('SELECT * FROM t').rows, [[1n, 'x', null], [2n, 'dflt', 'z']]); db.revert();
+  db.importRows('t', ['id', 'a', 'b'], rows, { conflict: 'REPLACE', emptyAs: 'text' }); assert.equal(db.value('SELECT a FROM t WHERE id = 1'), 'y');
+  assert.throws(() => db.importRows('t', ['id', 'a', 'b'], [['9', '', '']], { failOnMissing: true }), /missing/);
+});
+test('SQL export options', () => {
+  const db = people(), d = o => db.dump(o);
+  assert.ok(!d({ data: false }).includes('INSERT')); assert.ok(!d({ schema: false }).includes('CREATE'));
+  assert.match(d({ multi: 10, names: false }), /INSERT INTO "p" VALUES\n\(1.*\n\(2/); assert.match(d({ ifNotExists: true }), /CREATE TABLE IF NOT EXISTS p/);
+});
+
+test('compare: every difference is found, and the patch really produces the other database', () => {
+  const a = empty(); a.importSql(Sample.sql); a.commit();
+  const b = new Database(SQL, a.toBytes());
+  script(b, `UPDATE members SET name = 'X', phone = NULL WHERE id = 3; DELETE FROM loans WHERE id < 4; INSERT INTO authors(name) VALUES ('New');
+    CREATE TABLE extra(a, b); INSERT INTO extra VALUES (1, 'it''s'); DROP VIEW open_loans; CREATE INDEX i2 ON books(year)`); b.commit();
+  const d = Analysis.compare(a, b), t = n => d.tables.find(x => x.name === n);
+  assert.equal(t('members').changed[0].cells.length, 2); assert.equal(t('loans').removed.length, 3); assert.equal(t('authors').added.length, 1);
+  assert.deepEqual(d.schema.map(s => s.change + ' ' + s.name).sort(), ['added extra', 'added i2', 'removed open_loans']);
+  a.importSql(Analysis.patch(d)); a.commit();
+  const rest = Analysis.compare(a, b); assert.equal(rest.schema.length, 0); assert.deepEqual(rest.tables.map(x => x.name).filter(n => n !== 'sqlite_sequence'), []);
+});
+test('index advice names an index that SQLite uses, and changes nothing', () => {
+  const db = empty(); db.importSql(Sample.sql); db.commit(); db.unsaved = false; const before = db.dump();
+  const r = Analysis.adviseIndexes(db, "SELECT * FROM members WHERE phone = '0555 000 0009'");
+  assert.deepEqual(r.indexes.map(i => i.table + '.' + i.column), ['members.phone']);
+  assert.equal(db.dump(), before); assert.ok(!db.pending && !db.unsaved);
+  assert.equal(Analysis.adviseIndexes(db, 'SELECT * FROM loans WHERE id = 5').indexes.length, 0);
+});
+test('data quality warnings', () => {
+  const db = empty(); script(db, "CREATE TABLE q(city TEXT, n INTEGER, num TEXT); INSERT INTO q VALUES ('İzmir',1,'9'),('izmir ',2,'10'),('Bursa','x','11')");
+  const p = Analysis.profile(db, 'q'), w = i => p.columns[i].warnings.join(' ');
+  assert.match(w(0), /space/); assert.match(w(0), /differ/); assert.match(w(1), /mixed/); assert.match(w(2), /10 before 9/); assert.match(p.warnings.join(), /no primary key/);
+});
+test('search everywhere ignores case and accents', () => {
+  const db = empty(); db.importSql(Sample.sql);
+  assert.ok(Analysis.search(db, 'yasar kemal').some(r => r.table === 'authors' && r.column === 'name' && r.count === 1));
+});
+test('sample rows respect the rules of the table', () => {
+  const db = empty(); db.importSql(Sample.sql); db.commit();
+  for (const t of ['authors', 'books', 'members', 'loans']) assert.equal(Analysis.addSampleRows(db, t, 50), 50);
+  assert.equal(db.query('PRAGMA foreign_key_check').rows.length, 0); db.commit();
+  const e = empty(); script(e, 'CREATE TABLE a(id INTEGER PRIMARY KEY); CREATE TABLE b(a INTEGER NOT NULL REFERENCES a(id))');
+  assert.throws(() => Analysis.addSampleRows(e, 'b', 1), /Fill the table a first/);
+});
+test('errors are explained', () => {
+  const db = people();
+  assert.match(Analysis.explain(db, 'no such column: nmae'), /name/); assert.match(Analysis.explain(db, 'no such table: qqqqqq'), /Structure/);
+  assert.match(Analysis.explain(db, 'NOT NULL constraint failed: p.name'), /needs a value/);
+});
+test('documentation lists tables and links', () => {
+  const db = empty(); db.importSql(Sample.sql); assert.match(Analysis.documentation(db), /\| author_id \| INTEGER \|  \| yes \|  \| authors\.id \|/);
+});
+
+require('../vendor/sql-wasm-inline.js')({ useOldExtensionFunctions: false }).then(async lib => {
   SQL = lib;
   let failed = 0;
   for (const [name, fn] of tests) {
-    try { fn(); console.log('  ok    ' + name); }
+    try { await fn(); console.log('  ok    ' + name); }
     catch (e) { failed++; console.log('  FAIL  ' + name + '\n        ' + e.stack.split('\n').slice(0, 4).join('\n        ')); }
   }
   console.log(`\n${tests.length - failed} of ${tests.length} tests passed`);

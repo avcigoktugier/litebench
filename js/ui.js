@@ -27,6 +27,7 @@ const check = (label, checked, props = {}) => {
 };
 
 function toast(message, isError = false) {
+  if (isError && App.db) { const hint = Analysis.explain(App.db, message); if (hint) message += ' ' + hint; }
   const node = el('div', { class: isError ? 'toast error' : 'toast' }, message, button('Close', () => node.remove(), { class: 'plain' }));
   const box = $('#toasts');
   while (box.children.length > 1) box.firstChild.remove();      // at most two at a time
@@ -49,10 +50,10 @@ function dialog(title, body, { ok = 'OK', onOk = () => {}, danger = false, wide 
     const error = el('p', { class: 'dialog-error', role: 'alert' });
     const form = el('form', {
       method: 'dialog',
-      onsubmit: e => {
+      onsubmit: async e => {
         e.preventDefault();
-        try { onOk(); result = true; node.close(); }
-        catch (x) { error.textContent = x.message; }
+        try { await onOk(); result = true; node.close(); }
+        catch (x) { error.textContent = [x.message, App.db && Analysis.explain(App.db, x.message)].filter(Boolean).join(' '); }
       }
     }, el('h2', {}, title), el('div', { class: 'dialog-body' }, body), error,
       el('div', { class: 'dialog-buttons' }, button('Cancel', () => node.close()),
@@ -93,5 +94,48 @@ function pager(offset, size, total, go) {
 }
 
 /** SQL with colored tokens, as a list of nodes. */
+/** Search and replace fields, used by the data grid and by the SQL editor. */
+class FindBar {
+  /** find(regex, backwards), replace(regex, text), replaceAll(regex, text) */
+  constructor({ find, replace, replaceAll, close }) {
+    this.text = el('input', { type: 'text', placeholder: 'Find', 'aria-label': 'Find', onkeydown: e => {
+      if (e.key === 'Enter' || e.key === 'F3') { e.preventDefault(); this.go(find, e.shiftKey); }
+      if (e.key === 'Escape') this.hide(close);
+    } });
+    this.other = el('input', { type: 'text', placeholder: 'Replace with', 'aria-label': 'Replace with' });
+    this.case = check('Match case', false); this.whole = check('Whole', false); this.regex = check('Regex', false);
+    this.node = el('div', { class: 'find-bar', hidden: true }, this.text, button('Previous', () => this.go(find, true)), button('Next', () => this.go(find, false)),
+      this.case.node, this.whole.node, this.regex.node, this.other, button('Replace', () => this.go(replace, this.other.value)), button('Replace all', () => this.go(replaceAll, this.other.value)),
+      button('Close', () => this.hide(close), { class: 'plain' }));
+    this.wholeCell = false;                       // the grid compares whole cells, the editor whole words
+  }
+  get pattern() {
+    let source = this.regex.input.checked ? this.text.value : this.text.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (this.whole.input.checked) source = this.wholeCell ? `^(?:${source})$` : `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
+    return new RegExp(source, 'gu' + (this.case.input.checked ? '' : 'i'));
+  }
+  go(action, argument) { if (this.text.value) attempt(() => action(this.pattern, argument)); }
+  show() { this.node.hidden = false; this.text.focus(); this.text.select(); }
+  hide(close) { this.node.hidden = true; close?.(); }
+}
+/** The text to insert: plain, or with $1 in regular expression mode. */
+const replaceText = (value, pattern, bar, text) => value.replace(pattern, bar.regex.input.checked ? text : () => text);
+
+/** Prints one part of the page. */
+function printNode(title, ...nodes) {
+  const area = el('div', { id: 'print' }, el('h1', {}, title), nodes);
+  document.body.append(area);
+  document.body.classList.add('printing');
+  const done = () => { area.remove(); document.body.classList.remove('printing'); };
+  addEventListener('afterprint', done, { once: true });
+  print();
+}
+const plainTable = (columns, rows) => el('table', { class: 'plain-table' }, el('thead', {}, el('tr', {}, columns.map(c => el('th', { scope: 'col' }, c)))),
+  el('tbody', {}, rows.map(r => el('tr', {}, r.map(v => el('td', {}, v instanceof Node ? v : v instanceof Uint8Array ? `BLOB, ${v.length} bytes` : v === undefined ? '' : Database.text(v)))))));
+
+async function copyText(text, message = 'Copied.') {
+  try { await navigator.clipboard.writeText(text); toast(message); } catch { toast('The browser did not allow copying.', true); }
+}
+
 const highlight = sql => SqlText.tokenize(sql).map(t => ['space', 'other', 'word'].includes(t.kind) ? t.text : el('span', { class: 'tok-' + t.kind }, t.text));
 const sqlBlock = sql => el('pre', { class: 'sql' }, highlight(sql));

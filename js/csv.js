@@ -45,13 +45,13 @@ const Csv = (() => {
     return used.every(isInt) ? 'INTEGER' : used.every(isReal) ? 'REAL' : 'TEXT';
   }
 
-  function stringify(columns, rows, format = String, delimiter = ',') {
+  function stringify(columns, rows, format = String, { delimiter = ',', quote = '"', newline = '\r\n', header = true } = {}) {
     const cell = v => {
       const s = v === null ? '' : format(v);
-      return s === '' && v !== null ? '""'                      // empty text differs from NULL
-        : /["\r\n]/.test(s) || s.includes(delimiter) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      return (s === '' && v !== null) || /[\r\n]/.test(s) || s.includes(quote) || s.includes(delimiter)      // empty text differs from NULL
+        ? quote + s.replaceAll(quote, quote + quote) + quote : s;
     };
-    return [columns, ...rows].map(r => r.map(cell).join(delimiter)).join('\r\n') + '\r\n';
+    return [...(header ? [columns] : []), ...rows].map(r => r.map(cell).join(delimiter)).join(newline) + newline;
   }
 
   return { parse, detectDelimiter, inferType, stringify };
