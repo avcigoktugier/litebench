@@ -15,6 +15,8 @@ It starts with a sample database, a small university library. Its members and lo
 To work on the source code, extract the whole zip and open `index.html`. After a change, `python tools/bundle.py`
 builds `LiteBench.html` again.
 
+A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavuzu.pdf](docs/LiteBench-kullanim-kilavuzu.pdf) (Turkish).
+
 ## What DB Browser for SQLite cannot do
 
 | Tool | What it is for |
