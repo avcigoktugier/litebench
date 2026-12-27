@@ -1,0 +1,97 @@
+/* ui.js - small building blocks for the screen: elements, dialogs, messages, pager. */
+const $ = selector => document.querySelector(selector);
+
+/** el('button', {class: 'x', onclick: f}, 'text', otherElement). Text is never read as HTML. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k in node && k !== 'list' && !k.startsWith('aria')) node[k] = v;
+    else node.setAttribute(k === 'class' ? 'class' : k, v === true ? '' : v);
+  }
+  node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+const button = (label, onclick, props = {}) => el('button', { type: 'button', onclick, ...props }, label);
+const select = (options, value, onchange, props = {}) => {
+  const node = el('select', { onchange: e => onchange?.(e.target.value), ...props },
+    options.map(o => { const [v, text] = Array.isArray(o) ? o : [o, o]; return el('option', { value: v }, text); }));
+  if (value !== undefined && value !== null) node.value = value;
+  return node;
+};
+const field = (label, input, hint) => el('label', { class: 'field' }, el('span', {}, label), input, hint && el('small', {}, hint));
+const check = (label, checked, props = {}) => {
+  const input = el('input', { type: 'checkbox', checked, ...props });
+  return { input, node: el('label', { class: 'check' }, input, label) };
+};
+
+function toast(message, isError = false) {
+  const node = el('div', { class: isError ? 'toast error' : 'toast' }, message, button('Close', () => node.remove(), { class: 'plain' }));
+  const box = $('#toasts');
+  while (box.children.length > 1) box.firstChild.remove();      // at most two at a time
+  box.append(node);
+  setTimeout(() => node.remove(), isError ? 9000 : 3500);
+}
+
+/** Runs fn and shows its error, if any. Returns true when it worked. */
+function attempt(fn) {
+  try { fn(); return true; } catch (e) { toast(e.message || String(e), true); return false; }
+}
+
+/**
+ * Shows a dialog. onOk may throw: the message is then shown inside the dialog, which stays open.
+ * Resolves to true after OK, to false after Cancel.
+ */
+function dialog(title, body, { ok = 'OK', onOk = () => {}, danger = false, wide = false } = {}) {
+  return new Promise(resolve => {
+    let result = false;
+    const error = el('p', { class: 'dialog-error', role: 'alert' });
+    const form = el('form', {
+      method: 'dialog',
+      onsubmit: e => {
+        e.preventDefault();
+        try { onOk(); result = true; node.close(); }
+        catch (x) { error.textContent = x.message; }
+      }
+    }, el('h2', {}, title), el('div', { class: 'dialog-body' }, body), error,
+      el('div', { class: 'dialog-buttons' }, button('Cancel', () => node.close()),
+        el('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, ok)));
+    const node = el('dialog', { class: wide ? 'wide' : '', onclose: () => { node.remove(); resolve(result); } }, form);
+    document.body.append(node);
+    node.showModal();
+  });
+}
+const confirmDialog = (title, text, ok, danger = true) => dialog(title, el('p', {}, text), { ok, danger });
+
+/** A button that opens a list of actions: items = [[label, action], ...] */
+function menu(label, items) {
+  const list = el('div', { class: 'menu-list', role: 'menu', hidden: true },
+    items.map(([text, action]) => button(text, () => { close(); action(); }, { role: 'menuitem' })));
+  const close = () => { list.hidden = true; opener.setAttribute('aria-expanded', 'false'); };
+  const opener = button(label, () => {
+    const open = list.hidden;
+    document.querySelectorAll('.menu-list').forEach(m => { m.hidden = true; });
+    list.hidden = !open;
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) list.firstChild.focus();
+  }, { 'aria-haspopup': 'menu', 'aria-expanded': 'false', class: 'menu-button' });
+  const node = el('div', { class: 'menu' }, opener, list);
+  node.addEventListener('focusout', e => { if (!node.contains(e.relatedTarget)) close(); });
+  node.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); opener.focus(); } });
+  return node;
+}
+
+/** "1 - 200 of 420" with buttons. go(newOffset) loads another page. */
+function pager(offset, size, total, go) {
+  const last = Math.max(0, Math.floor((total - 1) / size) * size);
+  const b = (label, name, target, disabled) => button(label, () => go(target), { disabled, 'aria-label': name, title: name });
+  return el('div', { class: 'pager' },
+    b('«', 'First page', 0, offset === 0), b('‹', 'Previous page', Math.max(0, offset - size), offset === 0),
+    el('span', {}, total ? `${(offset + 1).toLocaleString('en')}–${Math.min(offset + size, total).toLocaleString('en')} of ${total.toLocaleString('en')}` : '0 rows'),
+    b('›', 'Next page', offset + size, offset + size >= total), b('»', 'Last page', last, offset + size >= total));
+}
+
+/** SQL with colored tokens, as a list of nodes. */
+const highlight = sql => SqlText.tokenize(sql).map(t => ['space', 'other', 'word'].includes(t.kind) ? t.text : el('span', { class: 'tok-' + t.kind }, t.text));
+const sqlBlock = sql => el('pre', { class: 'sql' }, highlight(sql));

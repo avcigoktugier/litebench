@@ -1,0 +1,97 @@
+/* sqltext.js - helpers that work on SQL as text. No database, no DOM. */
+const SqlText = (() => {
+  const KEYWORDS = new Set(`ABORT ACTION ADD AFTER ALL ALTER ALWAYS ANALYZE AND AS ASC ATTACH AUTOINCREMENT
+    BEFORE BEGIN BETWEEN BY CASCADE CASE CAST CHECK COLLATE COLUMN COMMIT CONFLICT CONSTRAINT CREATE CROSS
+    CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP DATABASE DEFAULT DEFERRABLE DEFERRED DELETE DESC DETACH
+    DISTINCT DO DROP EACH ELSE END ESCAPE EXCEPT EXISTS EXPLAIN FAIL FILTER FOLLOWING FOR FOREIGN FROM FULL
+    GENERATED GLOB GROUP HAVING IF IGNORE IMMEDIATE IN INDEX INNER INSERT INSTEAD INTERSECT INTO IS ISNULL
+    JOIN KEY LEFT LIKE LIMIT MATCH NATURAL NOT NOTHING NOTNULL NULL OF OFFSET ON OR ORDER OUTER OVER
+    PARTITION PLAN PRAGMA PRIMARY QUERY RAISE RECURSIVE REFERENCES REINDEX RELEASE RENAME REPLACE RESTRICT
+    RETURNING RIGHT ROLLBACK ROW ROWS SAVEPOINT SELECT SET TABLE TEMP TEMPORARY THEN TO TRANSACTION TRIGGER
+    UNION UNIQUE UPDATE USING VACUUM VALUES VIEW VIRTUAL WHEN WHERE WINDOW WITH WITHOUT`.split(/\s+/));
+
+  // Each alternative is one kind of token. Unclosed strings and comments run to the end of the text.
+  const TOKEN = new RegExp([
+    /(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))/,                       // 1 comment
+    /([xX]?'(?:[^']|'')*(?:'|$))/,                             // 2 string or blob literal
+    /("(?:[^"]|"")*(?:"|$)|`(?:[^`]|``)*(?:`|$)|\[[^\]]*(?:\]|$))/, // 3 quoted name
+    /((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/,                  // 4 number
+    /([\p{L}_][\p{L}\p{N}_$]*)/,                               // 5 word
+    /(\s+)/,                                                   // 6 space
+    /([\s\S])/                                                 // 7 anything else
+  ].map(r => r.source).join('|'), 'gu');
+  const KINDS = ['comment', 'string', 'name', 'number', 'word', 'space', 'other'];
+
+  /** Splits SQL into tokens: [{kind, text, start}]. Joining the texts gives the input back. */
+  function tokenize(sql) {
+    const out = [];
+    for (const m of sql.matchAll(TOKEN)) {
+      let kind = KINDS[m.slice(1).findIndex(g => g !== undefined)];
+      if (kind === 'word' && KEYWORDS.has(m[0].toUpperCase())) kind = 'keyword';
+      out.push({ kind, text: m[0], start: m.index });
+    }
+    return out;
+  }
+
+  /**
+   * Splits a script into statements: [{sql, start, end, line, keyword}].
+   * A semicolon inside a string, a comment or a trigger body does not end a statement.
+   * A trigger ends at the sequence  ; END ;  (the same rule sqlite3_complete() uses).
+   */
+  function splitStatements(script) {
+    const out = [];
+    let words = [], first = null, last = '', beforeLast = '', end = 0;
+    const flush = () => {
+      if (first !== null) {
+        out.push({
+          sql: script.slice(first, end), start: first, end,
+          line: script.slice(0, first).split('\n').length, keyword: words[0] || ''
+        });
+      }
+      words = []; first = null; last = beforeLast = '';
+    };
+    for (const t of tokenize(script)) {
+      if (t.kind === 'space' || t.kind === 'comment') continue;
+      const up = t.text.toUpperCase();
+      if (up === ';') {
+        const isTrigger = /^(EXPLAIN )?(QUERY PLAN )?CREATE (TEMP |TEMPORARY )?TRIGGER/.test(words.join(' '));
+        if (first === null) continue;                       // empty statement
+        if (!isTrigger || (last === 'END' && beforeLast === ';')) { flush(); continue; }
+      }
+      if (first === null) first = t.start;
+      if (words.length < 6) words.push(up);
+      beforeLast = last; last = up; end = t.start + t.text.length;
+    }
+    flush();
+    return out;
+  }
+
+  /** Quotes a table or column name:  my"col  ->  "my""col"  */
+  const ident = name => '"' + String(name).replace(/"/g, '""') + '"';
+
+  /** Writes a JavaScript value as an SQL literal. */
+  function literal(v) {
+    if (v === null || v === undefined) return 'NULL';
+    if (typeof v === 'bigint') return String(v);
+    if (typeof v === 'number') return v === Infinity ? '9e999' : v === -Infinity ? '-9e999' : realText(v);
+    if (v instanceof Uint8Array) return "X'" + toHex(v) + "'";
+    return "'" + String(v).replace(/'/g, "''") + "'";
+  }
+
+  /** REAL values keep a decimal point, so 2.0 is never confused with the integer 2. */
+  function realText(n) {
+    const s = String(n);
+    return /^-?\d+$/.test(s) ? s + '.0' : s;
+  }
+
+  const toHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+  function fromHex(text) {
+    const clean = text.replace(/\s+/g, '');
+    if (!/^([0-9a-f]{2})*$/i.test(clean)) throw new Error('Not valid hexadecimal: use pairs of 0-9 and A-F.');
+    return Uint8Array.from(clean.match(/../g) || [], h => parseInt(h, 16));
+  }
+
+  return { tokenize, splitStatements, ident, literal, realText, toHex, fromHex };
+})();
+if (typeof module !== 'undefined') module.exports = SqlText;
