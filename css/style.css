@@ -205,3 +205,9 @@ dialog form { display: grid; gap: 14px; padding: 20px; } dialog h2 { font-size: 
   .editor { flex-basis: 220px; } nav { padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* practiceset */
+.set-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 900px; } .set-list:empty { display: none; } .set-list li { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; overflow-wrap: anywhere; }
+.tool > .notice, .set-list .notice { max-width: 900px; } .set-data { padding: 8px 0 0 14px; } .set-data summary { overflow-wrap: anywhere; } #practiceSet { max-width: 320px; }
+.tool > .field { max-width: 900px; } .hand-in { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.results td { padding-inline-end: 14px; white-space: nowrap; } .results button { min-width: 58px; } .results .solved { color: var(--leaf); } .results .unsolved { color: var(--brick); }

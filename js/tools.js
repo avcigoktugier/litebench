@@ -177,15 +177,17 @@ const Tools = {
 
   /** Answers and progress. They stay in this browser, like the preferences. */
   get learned() {
+    if (PracticeDesk.active) return PracticeDesk.learned(PracticeDesk.active);
     if (this.progress) return this.progress;
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem('litebench-practice')); } catch { /* storage is blocked or empty */ }
     return this.progress = { solved: [], answers: {}, current: '', ...saved };
   },
-  keepLearned() { try { localStorage.setItem('litebench-practice', JSON.stringify(this.learned)); } catch { /* works for this visit only */ } },
+  keepLearned() { if (PracticeDesk.active) { PracticeDesk.keep(PracticeDesk.active); return; } try { localStorage.setItem('litebench-practice', JSON.stringify(this.learned)); } catch { /* works for this visit only */ } },
 
   practice() {
-    const all = Practice.EXERCISES, p = this.learned, at = Math.max(0, all.findIndex(e => e.id === p.current)), exercise = all[at];
+    if (PracticeDesk.page) return PracticeDesk[PracticeDesk.page]();
+    const set = PracticeDesk.active, all = set ? PracticeDesk.exercises(set) : Practice.EXERCISES, p = this.learned, at = Math.max(0, all.findIndex(e => e.id === p.current)), exercise = all[at];
     const go = n => { Runner.busy && this.checking && Runner.stop(); p.current = all[n].id; this.keepLearned(); this.open('practice'); $('#answer').focus(); };
     const out = el('div', { class: 'stack' }), message = el('p', { class: 'answer-message', role: 'status' });
     const input = el('textarea', { id: 'answer', class: 'mono', rows: 6, spellcheck: false, autocapitalize: 'off', 'aria-label': 'Your answer', value: p.answers[exercise.id] || '',
@@ -198,17 +200,19 @@ const Tools = {
       if (this.checking) return;
       this.checking = true; out.replaceChildren(); say('', '');
       const slow = setTimeout(() => { stop.hidden = false; say('Running …', ''); }, 200);
+      let databases;
       try {
-        this.databases ||= Practice.databases(App.SQL);
-        const r = await Practice.check(this.databases, exercise, input.value, async (s, db) => {
+        databases = set ? PracticeDesk.databases(set) : this.databases ||= Practice.databases(App.SQL);
+        const r = await Practice.check(databases, exercise, input.value, async (s, db) => {
           if (Runner.canRun(s, db)) { try { return await Runner.run(s.sql, db, 50000); } catch (e) { if (!e.noWorker) throw e; } }
           return db.execute(s);
         });
+        if (set) PracticeDesk.note(set, exercise, input.value, r.ok);
         say(r.message, r.ok ? 'good' : 'dialog-error');
         out.replaceChildren(...[r.result && el('h3', {}, `Your result, ${r.result.rows.length} ${r.result.rows.length === 1 ? 'row' : 'rows'}`), ...(r.result ? rows(r.result.rows, r.result.columns) : []),
           !r.ok && r.expected && el('details', {}, el('summary', {}, 'Show the expected result'), ...rows(r.expected, exercise.columns).filter(Boolean))].filter(Boolean));
         if (r.ok && !p.solved.includes(exercise.id)) { p.solved.push(exercise.id); this.keepLearned(); mark(); }
-      } catch (e) { say(e.stopped ? 'The query was stopped.' : [`${e.message}.`, Analysis.explain(this.databases[0], e.message)].filter(Boolean).join(' '), 'dialog-error'); }
+      } catch (e) { if (set && !e.stopped) PracticeDesk.note(set, exercise, input.value, false); say(e.stopped ? 'The query was stopped.' : [`${e.message}.`, Analysis.explain(databases[0], e.message)].filter(Boolean).join(' '), 'dialog-error'); }
       finally { clearTimeout(slow); stop.hidden = true; this.checking = false; }
     };
     const list = el('div', { class: 'exercises' }), count = el('p', { role: 'status' });
@@ -218,14 +222,14 @@ const Tools = {
         { class: n === at ? 'selected' : p.solved.includes(e.id) ? 'solved' : '', title: e.title, 'aria-label': `Exercise ${n + 1}, ${e.title}${p.solved.includes(e.id) ? ', solved' : ''}`, 'aria-current': n === at ? 'true' : undefined }) : null)))));
     };
     mark();
-    const reveal = (label, node) => { const b = button(label, () => { node.hidden = !node.hidden; b.setAttribute('aria-expanded', String(!node.hidden)); }, { 'aria-expanded': 'false' }); node.hidden = true; return b; };
+    const reveal = (label, node, seen) => { const b = button(label, () => { node.hidden = !node.hidden; seen?.(); b.setAttribute('aria-expanded', String(!node.hidden)); }, { 'aria-expanded': 'false' }); node.hidden = true; return b; };
     const hint = el('p', { class: 'notice' }, exercise.hint), solution = el('div', { class: 'stack' }, sqlBlock(SqlText.format(exercise.solution)), el('p', { class: 'hint' }, 'One way to do it. Other queries with the same result are right too.'));
-    return [el('p', {}, 'Questions about the sample library, checked automatically. They use their own copy of the data, so the database you have open is never changed.'), count, list,
+    return [PracticeDesk.bar(), el('p', {}, `${set ? `${set.title}: questions` : 'Questions'} about ${set ? set.name : 'the sample library'}, checked automatically. They use their own copy of the data, so the database you have open is never changed.${set && !set.databases[1] ? ' This set has one database, so answers are not tried on other rows.' : ''}`), count, list,
       el('h3', { class: 'exercise-title' }, `${at + 1}. ${exercise.title}`), el('p', {}, exercise.task), exercise.columns && el('p', {}, 'Columns to show: ', el('strong', {}, exercise.columns.join(', '))),
-      el('details', {}, el('summary', {}, 'Tables and columns'), el('ul', { class: 'schema-list' }, ['authors', 'books', 'members', 'loans'].map(t => el('li', {}, el('strong', {}, t), ': ' + Practice.TABLES[t])))),
-      input, el('div', { class: 'row' }, button('Check answer', checkIt, { class: 'primary', title: 'Ctrl+Enter' }), stop, reveal('Hint', hint), reveal('Solution', solution),
+      set ? PracticeDesk.data(set) : el('details', {}, el('summary', {}, 'Tables and columns'), el('ul', { class: 'schema-list' }, ['authors', 'books', 'members', 'loans'].map(t => el('li', {}, el('strong', {}, t), ': ' + Practice.TABLES[t])))),
+      input, el('div', { class: 'row' }, button('Check answer', checkIt, { class: 'primary', title: 'Ctrl+Enter' }), stop, exercise.hint && reveal('Hint', hint), (!set || set.solutions) && reveal('Solution', solution, () => set && PracticeDesk.sawSolution(set, exercise)),
         button('Previous', () => go(at - 1), { disabled: at === 0 }), button('Next', () => go(at + 1), { disabled: at === all.length - 1 }),
-        button('Start over', async () => { if (await confirmDialog('Start over?', 'Your answers and your progress are deleted.', 'Delete')) { this.progress = { solved: [], answers: {}, current: '' }; this.keepLearned(); this.open('practice'); } }, { disabled: !p.solved.length && !Object.keys(p.answers).length })),
-      hint, solution, message, out];
+        button('Start over', async () => { if (await confirmDialog('Start over?', 'Your answers and your progress are deleted.', 'Delete')) { if (set) PracticeDesk.forget(set); else this.progress = { solved: [], answers: {}, current: '' }; this.keepLearned(); this.open('practice'); } }, { disabled: !p.solved.length && !Object.keys(p.answers).length })),
+      exercise.hint && hint, (!set || set.solutions) && solution, message, out, set && PracticeDesk.handIn(set)];
   }
 };

@@ -98,10 +98,11 @@ const Practice = {
 
   /**
    * Checks an answer. run(statement, db) executes one SELECT; the page uses a second thread for it, so that it can be stopped.
+   * An exercise of a teacher's set (practiceset.js) brings its own state(db), tables and answer(db, run).
    * Resolves to {ok, message, result, expected}. Throws when SQLite reports an error. The databases stay as they were.
    */
   async check(databases, exercise, text, run = (s, db) => db.execute(s)) {
-    const list = SqlText.splitStatements(text), { change } = exercise;
+    const list = SqlText.splitStatements(text), { change, state = Practice.state } = exercise;
     if (!list.length) return { ok: false, message: 'Write an answer first.' };
     if (!change && list.length > 1) return { ok: false, message: 'Write one statement only.' };
     const allowed = change ? ['INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'WITH'] : ['SELECT', 'WITH', 'VALUES'], odd = list.find(s => !allowed.includes(s.keyword));
@@ -111,18 +112,18 @@ const Practice = {
       let result = null, got, want;
       try {
         if (change) {
-          list.forEach(s => db.execute(s)); got = Practice.state(db); db.revert();
-          db.execute(SqlText.splitStatements(exercise.solution)[0]); want = Practice.state(db);
+          list.forEach(s => db.execute(s)); got = state(db); db.revert();
+          db.execute(SqlText.splitStatements(exercise.solution)[0]); want = state(db);
         } else {
           result = await run(list[0], db);
           if (db.pending) return { ok: false, message: 'This exercise asks for a SELECT.' };
-          got = result.rows; want = db.query(exercise.solution, [], { log: false }).rows;
+          got = result.rows; want = exercise.answer ? await exercise.answer(db, run) : db.query(exercise.solution, [], { log: false }).rows;
         }
       } finally { db.revert(); }
       first ||= { result, expected: change ? null : want };
       let message = '';
       if (change) {
-        const names = ['authors', 'books', 'members', 'loans'], i = got.findIndex((rows, k) => Practice.difference(rows, want[k]));
+        const names = exercise.tables || ['authors', 'books', 'members', 'loans'], i = got.findIndex((rows, k) => Practice.difference(rows, want[k]));
         if (i >= 0) message = got[i].length === want[i].length ? `The table ${names[i]} does not have the right content afterwards.` : `Afterwards ${names[i]} has ${got[i].length} rows, but it should have ${want[i].length}.`;
       } else if (result.columns.length !== exercise.columns.length) message = `Your answer has ${result.columns.length} ${result.columns.length === 1 ? 'column' : 'columns'}, but it should have ${exercise.columns.length}: ${exercise.columns.join(', ')}.`;
       else message = Practice.difference(got, want, exercise.ordered !== undefined);
