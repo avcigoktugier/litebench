@@ -1,6 +1,6 @@
 /* main.js - LiteBench as a desktop program. It shows the same page as the web version (app/index.html, made by prepare.js)
    and adds what a browser cannot do: open a database by double-click, write back to any file, a real program window. */
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
 
 const FILTERS = [{ name: 'SQLite databases', extensions: ['db', 'sqlite', 'sqlite3', 'db3', 's3db', 'sl3'] }, { name: 'All files', extensions: ['*'] }];
@@ -33,12 +33,11 @@ function openPath(file) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 420, minHeight: 500, show: false, backgroundColor: '#14120f', icon: path.join(__dirname, 'icon.ico'),
+    width: 1360, height: 860, minWidth: 420, minHeight: 500, backgroundColor: nativeTheme.shouldUseDarkColors ? '#171513' : '#e7e4df', icon: path.join(__dirname, 'icon.ico'),
     // No frame of Windows: the black bar of the page is the title bar, and only the three window buttons are drawn over it.
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#f6f3ee', height: 50 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
-  win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
   // The page asks "leave?" when changes are not saved to a file. Electron would silently refuse to close; ask the user instead.
   win.webContents.on('will-prevent-unload', event => {

@@ -338,8 +338,8 @@ const Session = {
   },
   /** Says once per database that it will not survive a reload. */
   tell(db, why) {
-    const text = { encrypted: 'This database is encrypted, so no readable copy is kept in the browser. Write your changes before you close the page.',
-      large: `This database is larger than ${Session.SIZE_LIMIT / 2 ** 20} MB, so no copy is kept in the browser. Write your changes before you close the page.`,
+    const text = { encrypted: 'This database is encrypted, so no readable copy is kept for the next start. Write your changes before you close the page.',
+      large: `This database is larger than ${Session.SIZE_LIMIT / 2 ** 20} MB, so no copy is kept for the next start. Write your changes before you close the page.`,
       full: 'The browser could not keep a copy of this database. Write your changes before you close the page.' }[why];
     if (!text || (Session.told?.db === db && Session.told.why === why)) return;
     Session.told = { db, why };
@@ -349,14 +349,14 @@ const Session = {
   /** Deletes every copy that no other tab is using, and keeps none of the open database until it is opened again. */
   async forget() {
     clearTimeout(Session.timer); Session.timer = 0;
-    if (!Session.store) { toast('Nothing is saved in this browser.'); return; }
+    if (!Session.store) { toast('There is no saved session.'); return; }
     Session.paused = App.db;
     try {
       Session.stored = null;
       await Session.remove(Session.id); Session.last = null; Session.stored = new Map();
       for (const id of await Session.read('meta', s => s.getAllKeys())) if (id !== Session.id && await Session.lock(id)) await Session.remove(id);
       Session.hide();
-      toast('The saved session was deleted. The open database is not saved in this browser any more.');
+      toast('The saved session was deleted. The open database is not kept for the next start any more.');
     } catch (e) { toast('The saved session could not be deleted: ' + e.message, true); }
   }
 };

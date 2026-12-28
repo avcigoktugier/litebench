@@ -222,7 +222,7 @@ const Summary = {
   open(column) {
     if (Summary.column !== column) Summary.whole = false;
     Summary.column = column;
-    Dock.show('summary');
+    Look.setPanel(true); Dock.show('summary');
     $('#summaryColumn')?.focus({ preventScroll: true });
     // On a narrow screen the panel is a sheet over the lower half: bring the table into the upper half.
     if (matchMedia('(max-width: 860px)').matches) Browse.grid.node.scrollIntoView({ block: 'start' });

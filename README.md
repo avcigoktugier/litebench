@@ -31,8 +31,11 @@ cd desktop
 npm install          once; downloads Electron
 npm start            runs the program from the sources
 npm test             14 steps through the real program
-npm run dist         makes the setup file and a portable .exe in desktop/dist
+npm run dist         makes the setup file and a portable .zip in desktop/dist
 ```
+
+The portable version is a .zip: extract it once and start `LiteBench.exe` in the folder. A single portable .exe would unpack itself
+again at every start, which took 10 seconds instead of 2.
 
 The page has no access to the computer. It can read and write only files that the user chose in a dialog or opened by double-click
 (`desktop/main.js` keeps the list, `desktop/preload.js` is the whole interface between the two).
@@ -106,6 +109,7 @@ Plain HTML, CSS and JavaScript, without a framework. The SQLite engine is the re
  js/dock.js                    side panel
  js/grid.js  ui.js  files.js  prefs.js        data table, dialogs, import and export, settings
  js/session.js  palette.js  form.js  summary.js  templates.js  welcome.js  practiceset.js      one file per feature above
+ js/look.js                    light or dark, side panel on or off
  js/runner.js                  runs a SELECT in a second thread, so that it can be stopped
  ------------------------------------------------ nothing below uses the screen
  js/database.js                the model: every operation on a database
@@ -145,6 +149,7 @@ Decisions worth knowing:
 node tests/run.js            47 tests of the model
 python tests/browser.py      55 steps through the real page
 node tests/NAME.test.js      and     python tests/browser_NAME.py       for each of: session, palette, form, summary, templates, welcome, practiceset
+python tests/browser_look.py    8 steps: theme, side panel, menus
                              82 more tests of the model and 104 more steps
 pip install playwright openpyxl sqlcipher3-binary     and     playwright install chromium
 ```

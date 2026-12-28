@@ -1,7 +1,7 @@
 {
   "name": "litebench",
   "productName": "LiteBench",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "A clone of DB Browser for SQLite. Opens, edits and queries SQLite databases.",
   "author": "The LiteBench team",
   "license": "UNLICENSED",
@@ -27,18 +27,16 @@
     "win": {
       "target": [
         "nsis",
-        "portable"
+        "zip"
       ],
-      "icon": "icon.ico"
+      "icon": "icon.ico",
+      "artifactName": "LiteBench-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "LiteBench-Setup-${version}.exe"
-    },
-    "portable": {
-      "artifactName": "LiteBench-${version}-portable.exe"
     },
     "fileAssociations": [
       {
@@ -51,6 +49,10 @@
         "name": "SQLite database",
         "role": "Editor"
       }
+    ],
+    "electronLanguages": [
+      "en-US",
+      "tr"
     ]
   },
   "devDependencies": {

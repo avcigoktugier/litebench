@@ -16,7 +16,7 @@ const Structure = {
     this.selected = objects.find(o => o.name === this.selected?.name && o.type === this.selected?.type) || objects.find(o => o.type === 'table') || null;
     const sel = this.selected, own = sel?.schema === 'main' && !App.db.readOnly, table = own && sel.type === 'table' && sel.kind === 'table' && sel.name !== 'sqlite_sequence';
     this.tools.replaceChildren(
-      button('Create Table', () => this.tableDialog(), { disabled: App.db.readOnly }),
+      button('Create Table', () => this.tableDialog(), { disabled: App.db.readOnly, class: 'lead' }),
       button('Create Index', () => this.indexDialog(), { disabled: App.db.readOnly || !objects.some(o => o.kind === 'table') }),
       menu('Create Other', [['View', () => this.definitionDialog('view', null, 'CREATE VIEW view_name AS\nSELECT * FROM table_name')], ['Trigger', () => this.definitionDialog('trigger', null, 'CREATE TRIGGER trigger_name AFTER INSERT ON table_name\nBEGIN\n\tUPDATE table_name SET column_name = 1 WHERE rowid = NEW.rowid;\nEND')]]),
       button('Modify', () => table ? this.tableDialog(sel.name) : sel.type === 'index' ? this.indexDialog(sel) : this.definitionDialog(sel.type, sel, sel.sql), { disabled: !(table || (own && sel.type !== 'table' && sel.sql)) }),

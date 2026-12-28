@@ -12,14 +12,16 @@ const App = {
     Dock.init();
     $('#toolbar').append(
       menu('Database', [['New database', () => Templates.dialog()], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
-        ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Load exercise set', () => PracticeDesk.pick()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Forget saved session', () => Session.forget()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
+        null, ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], null, ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Load exercise set', () => PracticeDesk.pick()], null, ['Preferences', () => Prefs.dialog()], ['Forget saved session', () => Session.forget()], null, ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
       button('Open', () => App.openDialog()),
-      App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }),
-      App.revertButton = button('Revert Changes', () => App.revert()),
-      App.undoButton = button('Undo', () => App.undo()), App.redoButton = button('Redo', () => App.redo()),
       menu('Import', [['CSV, Excel or JSON file', () => Files.importTable()], ['Rows from clipboard', () => Files.importClipboard()], ['SQL file', () => Files.importSql()]]),
-      menu('Export', [['Database file (.db)', () => App.exportDatabase()], ['Database as SQL', () => Files.exportSql()], ['Tables as CSV', () => Files.exportTables('csv')], ['Tables as Excel', () => Files.exportTables('xlsx')], ['Tables as JSON', () => Files.exportTables('json')]]));
+      menu('Export', [['Database file (.db)', () => App.exportDatabase()], ['Database as SQL', () => Files.exportSql()], ['Tables as CSV', () => Files.exportTables('csv')], ['Tables as Excel', () => Files.exportTables('xlsx')], ['Tables as JSON', () => Files.exportTables('json')]]),
+      // The changes stand together at the end, with Write Changes as the main action of the program.
+      App.undoButton = button('Undo', () => App.undo(), { class: 'icon undo group' }), App.redoButton = button('Redo', () => App.redo(), { class: 'icon redo' }),
+      App.revertButton = button('Revert Changes', () => App.revert()),
+      App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }));
     Palette.start();
+    Look.start();
     $('#tabs').append(...App.views.map(v => v.tabButton = button(v.title, () => App.show(v), { role: 'tab' })));
 
     addEventListener('beforeunload', e => { if (App.dirty) e.preventDefault(); });
@@ -94,7 +96,7 @@ const App = {
     document.title = `${App.dirty ? '• ' : ''}${db.name} - LiteBench`;
     $('#status').replaceChildren(...[
       db.pending ? `Changes pending (${db.merged ? 'more than ' : ''}${db.steps.length})` : db.unsaved ? 'Not saved to a file yet' : 'No pending changes',
-      `${objects.filter(o => o.type === 'table' && o.kind !== 'shadow').length} tables`, ...(db.attached.length ? [`Attached: ${db.attached.map(a => a.schema).join(', ')}`] : []), ...(App.password ? ['Encrypted'] : []),
+      (n => `${n} ${n === 1 ? 'table' : 'tables'}`)(objects.filter(o => o.type === 'table' && o.kind !== 'shadow').length), ...(db.attached.length ? [`Attached: ${db.attached.map(a => a.schema).join(', ')}`] : []), ...(App.password ? ['Encrypted'] : []),
       `Foreign keys ${db.pragma('foreign_keys') ? 'on' : 'off'}`, db.pragma('encoding'), `SQLite ${db.value('SELECT sqlite_version()')}`
     ].map(t => el('span', {}, String(t))));
   },

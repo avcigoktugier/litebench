@@ -66,9 +66,9 @@ const Browse = {
       ['Hide', column(n => { s.hidden.push(n); this.load(true); })], ['Freeze up to here', column(() => { s.freeze = this.grid.cell[1] + 1; this.load(true); })],
       ['Copy name', column(n => copyText(n))], ['Show statistics', column(() => { Tools.profileTable = this.table; App.show(Tools); Tools.open('quality'); })]]);
     this.tools.replaceChildren(
-      el('label', { class: 'inline' }, 'Table ', select(names.map(n => [n, Database.label(n)]), this.table, v => { this.open(v); this.show(); }, { id: 'browseTable', disabled: !names.length })),
-      el('input', { type: 'text', id: 'anywhere', placeholder: 'Filter any column', 'aria-label': 'Filter any column', value: s.anywhere, oninput: e => { s.anywhere = e.target.value; this.later(); } }),
-      this.addButton = button('New Record', () => RecordForm.create()),
+      el('label', { class: 'inline', 'aria-label': 'Table', title: 'Table' }, select(names.map(n => [n, Database.label(n)]), this.table, v => { this.open(v); this.show(); }, { id: 'browseTable', 'aria-label': 'Table', disabled: !names.length })),
+      el('input', { type: 'text', id: 'anywhere', placeholder: 'Filter rows', title: 'Filter any column', 'aria-label': 'Filter any column', value: s.anywhere, oninput: e => { s.anywhere = e.target.value; this.later(); } }),
+      this.addButton = button('New Record', () => RecordForm.create(), { class: 'lead' }),
       this.deleteButton = button('Delete Record', () => this.deleteRecords()),
       button('Clear Filters', () => { s.filters = {}; s.anywhere = ''; this.offset = 0; this.show(); }),
       button('Find', () => this.find.show(), { title: 'Ctrl+F' }),

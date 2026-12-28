@@ -8,7 +8,7 @@ const Dock = {
     Dock.body = el('div', { class: 'dock-body' });
     Dock.tabs = el('div', { class: 'dock-tabs', role: 'tablist', 'aria-label': 'Side panel' },
       [['cell', 'Edit Cell'], ['plot', 'Plot'], ['log', 'SQL Log'], ['schema', 'Schema'], ['history', 'History'], ['summary', 'Summary']].map(([id, label]) =>
-        button(label, () => Dock.show(id), { role: 'tab', id: 'dock-' + id })));
+        button(label, () => { Look.setPanel(true); Dock.show(id); }, { role: 'tab', id: 'dock-' + id })));
     $('#dock').replaceChildren(Dock.tabs, Dock.body);
     new ResizeObserver(() => { if (Dock.current === 'plot') Dock.draw(); }).observe($('#dock'));
     Dock.show('cell');
