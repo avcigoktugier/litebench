@@ -37,7 +37,7 @@ A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavu
 | **SQL practice** | 20 exercises from the first SELECT to window functions, checked automatically, with hints and saved progress |
 | **Exercise sets for teachers** | A teacher writes exercises on an own database, students load one file, and the results come back as a table |
 | **Session recovery** | After a reload, a closed tab or a crash the work is back, pending changes included |
-| **Command palette** | Ctrl+K finds every command, table and exercise. `yasar` finds `Yaşar` here too |
+| **Command palette** | Ctrl+K finds every command, table and exercise. Capitals and accents in names do not matter |
 | **Record form** | Edits one row as a form: foreign keys are chosen by name, dates with a calendar. F4 in Browse Data |
 | **Column summary** | One click on a column shows its values, range and distribution. A click on a value filters the table |
 | **Templates** | *New database* offers six designed schemas (school, shop, blog, budget, inventory, club) with example rows |
