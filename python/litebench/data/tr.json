@@ -1255,5 +1255,22 @@
  "SQLCipher 4 (recommended)": "SQLCipher 4 (önerilen)",
  "deleted together with the row in {0}": "{0} satırıyla birlikte silinir",
  "left empty when the row in {0} is deleted": "{0} satırı silinince boş kalır",
- "a row in {0} cannot be deleted while it is used": "kullanılan bir {0} satırı silinemez"
+ "a row in {0} cannot be deleted while it is used": "kullanılan bir {0} satırı silinemez",
+ "The workbook is too large.": "Çalışma kitabı çok büyük.",
+ "The workbook contains a document type definition, which is not safe to read.": "Çalışma kitabı bir belge türü tanımı (DTD) içeriyor; bunu okumak güvenli değil.",
+ "Use Attach Database in the Database menu.": "Veritabanı menüsündeki Veritabanı ekle komutunu kullanın.",
+ "{0} is not a function. Write for example: lambda a, b: a + b": "{0} bir işlev değil. Örneğin şöyle yazın: lambda a, b: a + b",
+ "LiteBench keeps them for the next start.": "LiteBench onları bir sonraki açılış için saklar.",
+ "No recent files.": "Son dosya yok.",
+ "Compacted from {0} to {1} bytes.": "{0} bayttan {1} bayta küçültüldü.",
+ "Close without saving?": "Kaydetmeden kapatılsın mı?",
+ "Close anyway": "Yine de kapat",
+ "There are changes that are not saved to a file.": "Dosyaya kaydedilmemiş değişiklikler var.",
+ "Minimize": "Simge durumuna küçült",
+ "Maximize": "Ekranı kapla",
+ "SQLite databases": "SQLite veritabanları",
+ "All files": "Tüm dosyalar",
+ "Open database": "Veritabanı aç",
+ "{0}: {1}": "{0}: {1}",
+ "of {0}": "/ {0}"
 }
