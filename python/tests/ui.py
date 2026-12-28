@@ -41,6 +41,7 @@ def wait(ms=30):
 
 def find(root, text, kind=QAbstractButton):
     """A visible button by its text or accessible name."""
+    wait(1)                                     # new buttons are shown by the next event
     found = [b for b in root.findChildren(kind) if b.isVisible() and text in (b.text(), b.accessibleName())]
     assert found, f'no visible button {text!r}: {sorted({b.text() or b.accessibleName() for b in root.findChildren(kind) if b.isVisible()})}'
     return found[0]
@@ -89,3 +90,13 @@ def shot(widget, name):
     if folder:
         wait(60)
         widget.grab().save(str(Path(folder) / f'{name}.png'))
+
+
+def type_text(widget, text):
+    """Types into a widget. QTest.keyClicks hangs on letters like ö, so the events are made here."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    for c in text:
+        for kind in (QEvent.KeyPress, QEvent.KeyRelease):
+            QApplication.sendEvent(widget, QKeyEvent(kind, Qt.Key_unknown, Qt.NoModifier, c))
+    wait(1)

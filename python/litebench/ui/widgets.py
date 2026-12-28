@@ -128,7 +128,7 @@ class Flow(QWidget):
         super().__init__()
         self.setObjectName(name)
         self.setAttribute(Qt.WA_StyledBackground)
-        self.gap, self.margins, self.children_ = gap, (0, 0, 0, 0), []
+        self.gap, self.margins, self.children_, self.sizes, self.waiting = gap, (0, 0, 0, 0), [], None, False
         policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         policy.setHeightForWidth(True)
         self.setSizePolicy(policy)
@@ -147,14 +147,20 @@ class Flow(QWidget):
         self.updateGeometry()
 
     def eventFilter(self, watched, event):
-        if event.type() in (QEvent.ShowToParent, QEvent.HideToParent, QEvent.LayoutRequest):
+        if event.type() in (QEvent.ShowToParent, QEvent.HideToParent, QEvent.LayoutRequest) and not self.waiting:
+            self.waiting = True
             QTimer.singleShot(0, self._again)
         return False
 
     def _again(self):
+        """Places the children again, but only when one of them has another size: placing them causes such events too."""
         try:
-            self._place(self.width())
-            self.updateGeometry()
+            self.waiting = False
+            sizes = [(c.isHidden(), c.sizeHint().width(), c.sizeHint().height()) for c in self.children_]
+            if sizes != self.sizes:
+                self.sizes = sizes
+                self._place(self.width())
+                self.updateGeometry()
         except RuntimeError:
             pass                                            # the widget was closed in the meantime
 
@@ -278,10 +284,10 @@ def replace_children(widget, *children):
     """Empties a widget made by column() or row() and puts other children in. A trailing 'stretch' is kept."""
     layout = widget.layout()
     while layout.count():
-        item = layout.takeAt(0)
-        if item.widget():
-            item.widget().setParent(None)
-            item.widget().deleteLater()
+        old = layout.takeAt(0).widget()
+        if old:
+            old.setParent(None)
+            old.deleteLater()
     for child in children:
         if child is None:
             continue

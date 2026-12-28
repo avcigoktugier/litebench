@@ -180,6 +180,7 @@ QPushButton[kind=primary]:disabled {{ background: {c['line']}; border-color: {c[
 QPushButton[kind=lead] {{ font-weight: 700; }}
 QPushButton[kind=quiet], QToolButton[kind=quiet], QPushButton[kind=plain] {{ background: transparent; border-color: transparent; padding-left: 8px; }}
 QPushButton[kind=quiet]:hover, QToolButton[kind=quiet]:hover, QToolButton[kind=quiet]:open {{ background: {c['soft']}; border-color: transparent; }}
+QToolButton[kind=quiet][popupMode="2"] {{ padding-left: 5px; padding-right: 13px; }}
 QPushButton[kind=plain]:hover {{ background: {c['soft']}; }}
 QPushButton[kind=quiet]:focus, QToolButton[kind=quiet]:focus, QPushButton[kind=plain]:focus {{ border: 2px solid {c['brick']}; padding-left: 7px; }}
 QPushButton[kind=choice] {{ text-align: left; min-height: 34px; }}
