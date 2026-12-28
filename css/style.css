@@ -205,3 +205,17 @@ dialog form { display: grid; gap: 14px; padding: 20px; } dialog h2 { font-size: 
   .editor { flex-basis: 220px; } nav { padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* palette */
+#openPalette { border-color: #5c564e; }
+.palette { margin-top: min(12vh, 110px); max-height: min(560px, calc(100dvh - 32px)); overflow: hidden; }
+.palette[open] { display: flex; flex-direction: column; }
+.palette-head { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--line); flex: none; }
+.palette-head input { flex: 1; min-height: 40px; font-size: 16px; }
+.palette ul { list-style: none; margin: 0; padding: 6px; overflow: auto; flex: 1; overscroll-behavior: contain; }
+.palette li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 3px; cursor: pointer; }
+.palette li[aria-selected=true] { background: var(--pick); box-shadow: inset 3px 0 var(--brick); }
+.palette .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .palette .where { color: var(--mute); }
+.palette li[aria-disabled=true] { cursor: default; color: var(--mute); } .palette li small, .palette kbd { flex: none; }
+.palette li small { max-width: 60%; }
+.palette kbd { font: 12px var(--mono); color: var(--mute); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; background: var(--soft); }
+.palette .hint { padding: 8px 14px; border-top: 1px solid var(--line); flex: none; }

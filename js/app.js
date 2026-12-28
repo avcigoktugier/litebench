@@ -20,6 +20,7 @@ const App = {
       App.undoButton = button('Undo', () => App.undo()), App.redoButton = button('Redo', () => App.redo()),
       menu('Import', [['CSV, Excel or JSON file', () => Files.importTable()], ['Rows from clipboard', () => Files.importClipboard()], ['SQL file', () => Files.importSql()]]),
       menu('Export', [['Database file (.db)', () => App.exportDatabase()], ['Database as SQL', () => Files.exportSql()], ['Tables as CSV', () => Files.exportTables('csv')], ['Tables as Excel', () => Files.exportTables('xlsx')], ['Tables as JSON', () => Files.exportTables('json')]]));
+    Palette.start();
     $('#tabs').append(...App.views.map(v => v.tabButton = button(v.title, () => App.show(v), { role: 'tab' })));
 
     addEventListener('beforeunload', e => { if (App.dirty) e.preventDefault(); });
@@ -212,7 +213,7 @@ const App = {
   },
 
   help() {
-    dialog('Keyboard shortcuts', plainTable(['Keys', 'Action'], [['Ctrl+S', 'Write changes'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo (outside text fields)'], ['Alt+1 to Alt+6', 'Change tab'], ['Ctrl+Enter or F5', 'Execute SQL'], ['Shift+F5', 'Execute the current statement'], ['Ctrl+Space', 'Suggest words'], ['Ctrl+/', 'Comment or uncomment lines'], ['Ctrl+F, F3', 'Find, find next'],
+    dialog('Keyboard shortcuts', plainTable(['Keys', 'Action'], [['Ctrl+K', 'Search commands, tables and exercises'], ['Ctrl+S', 'Write changes'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo (outside text fields)'], ['Alt+1 to Alt+6', 'Change tab'], ['Ctrl+Enter or F5', 'Execute SQL'], ['Shift+F5', 'Execute the current statement'], ['Ctrl+Space', 'Suggest words'], ['Ctrl+/', 'Comment or uncomment lines'], ['Ctrl+F, F3', 'Find, find next'],
       ['Arrows, Shift+arrows', 'Move, select cells'], ['Enter or typing', 'Edit the cell'], ['Delete', 'Set cells to NULL'], ['Ctrl+C, Ctrl+V', 'Copy and paste cells, also from Excel'], ['Ctrl+click on a foreign key', 'Go to the row it refers to'], ['Ctrl+click on a title', 'Sort by several columns']]), { ok: 'Done' });
   }
 };
