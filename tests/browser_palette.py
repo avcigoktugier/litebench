@@ -87,7 +87,7 @@ with sync_playwright() as p:
     for q in ["", "long name", "undo", "sql"]:
         ask(q); r = page.locator("dialog.palette").bounding_box(); assert page.evaluate("document.documentElement.scrollWidth") <= 390 and r["x"] >= 0 and r["x"] + r["width"] <= 390 and page.evaluate("$('.palette').scrollWidth <= $('.palette').clientWidth && $('#paletteList').scrollWidth <= $('#paletteList').clientWidth"), q
         if q == "sql": shot("palette-phone")
-        btn("Close").click(); assert not is_open()
+        page.get_by_role("dialog", name="Search commands").get_by_role("button", name="Close").click(); assert not is_open()
     step("fits a phone")
     page.set_viewport_size({"width": 1360, "height": 820}); page.evaluate("Prefs.theme = 'dark'; Prefs.apply()"); ask("un"); shot("palette-dark"); key("Escape")
     assert not errors, errors

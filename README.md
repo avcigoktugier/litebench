@@ -35,6 +35,13 @@ A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavu
 | **Explained errors** | `no such column: titel. Did you mean title?` |
 | **Own SQL functions** | Written in JavaScript, usable in every query |
 | **SQL practice** | 20 exercises from the first SELECT to window functions, checked automatically, with hints and saved progress |
+| **Exercise sets for teachers** | A teacher writes exercises on an own database, students load one file, and the results come back as a table |
+| **Session recovery** | After a reload, a closed tab or a crash the work is back, pending changes included |
+| **Command palette** | Ctrl+K finds every command, table and exercise. `yasar` finds `Yaşar` here too |
+| **Record form** | Edits one row as a form: foreign keys are chosen by name, dates with a calendar. F4 in Browse Data |
+| **Column summary** | One click on a column shows its values, range and distribution. A click on a value filters the table |
+| **Templates** | *New database* offers six designed schemas (school, shop, blog, budget, inventory, club) with example rows |
+| **Welcome and tour** | The first visit explains what this is and shows the screen in six steps |
 | **Rows that refer to this** | From a row to all rows in other tables that point to it |
 
 ## What it shares with the original
@@ -78,6 +85,7 @@ Plain HTML, CSS and JavaScript, without a framework. The SQLite engine is the re
  js/structure.js  browse.js  pragmas.js  execute.js  diagram.js  tools.js      one file per tab
  js/dock.js                    side panel
  js/grid.js  ui.js  files.js  prefs.js        data table, dialogs, import and export, settings
+ js/session.js  palette.js  form.js  summary.js  templates.js  welcome.js  practiceset.js      one file per feature above
  js/runner.js                  runs a SELECT in a second thread, so that it can be stopped
  ------------------------------------------------ nothing below uses the screen
  js/database.js                the model: every operation on a database
@@ -105,11 +113,17 @@ Decisions worth knowing:
 8. **Practice answers are tried on two databases.** The result of an answer is compared with the result of a right one, not with its text,
    so every correct query counts. The second database has other rows, which catches answers with values copied from the screen.
 
+9. **Session recovery records actions, not bytes.** SQLite cannot copy a database while a transaction is open, and pending changes are one.
+   So the copy in the browser is the last written file plus every pending action, which run again after a reload. An action that cannot be
+   repeated exactly, for example one that uses random(), is stored as its result instead. Encrypted databases are never stored.
+
 ## Tests
 
 ```
 node tests/run.js            47 tests of the model
 python tests/browser.py      55 steps through the real page
+node tests/NAME.test.js      and     python tests/browser_NAME.py       for each of: session, palette, form, summary, templates, welcome, practiceset
+                             82 more tests of the model and 104 more steps
 pip install playwright openpyxl sqlcipher3-binary     and     playwright install chromium
 ```
 
