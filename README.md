@@ -30,7 +30,7 @@ what a browser cannot do:
 cd desktop
 npm install          once; downloads Electron
 npm start            runs the program from the sources
-npm test             14 steps through the real program
+npm test             16 steps through the real program
 npm run dist         makes the setup file and a portable .zip in desktop/dist
 ```
 

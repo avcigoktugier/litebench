@@ -337,3 +337,5 @@ nav button:not([aria-selected=true]) { color: var(--mute); } nav button:not([ari
   dialog[open]:not(.tour), .menu-list:not([hidden]), .toast { transition: opacity .16s, translate .16s cubic-bezier(.2, .8, .2, 1); }
   @starting-style { dialog[open]:not(.tour) { opacity: 0; translate: 0 8px; } .menu-list:not([hidden]) { opacity: 0; translate: 0 -4px; } .toast { opacity: 0; translate: 0 8px; } }
 }
+/* the window buttons take 140 px of the header, so the search box becomes an icon earlier than in a browser */
+@media (max-width: 1430px) { .desktop #openPalette { font-size: 0; gap: 0; } .desktop #openPalette::after { display: none; } }
