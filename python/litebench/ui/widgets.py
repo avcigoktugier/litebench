@@ -295,6 +295,8 @@ def replace_children(widget, *children):
             layout.addStretch(1)
         else:
             layout.addWidget(child)
+            child.show()                                    # at once, so that the size of the parent is right
+    layout.activate()
 
 
 class SqlColors(QSyntaxHighlighter):
@@ -398,7 +400,7 @@ class Dialog(QDialog):
         screen = (window.screen() if window else QApplication.primaryScreen()).availableGeometry()
         width = min(width, screen.width() - 40)
         self.body.setFixedWidth(width - 40 - 12)
-        needed = self.body.sizeHint().height() + 150
+        needed = max(self.body.sizeHint().height(), self.body.layout().totalHeightForWidth(width - 52)) + 150
         self.body.setMinimumWidth(100)
         self.body.setMaximumWidth(16777215)
         self.resize(width, min(needed, screen.height() - 90))

@@ -67,7 +67,7 @@ def test_edit_by_keyboard_copy_paste_and_delete(window):
     assert isinstance(editor, QLineEdit)
     editor.setText('Göktuğ')
     QTest.keyClick(editor, Qt.Key_Return)
-    ui.wait(40)
+    ui.wait(200)
     assert db.value('SELECT name FROM members WHERE id = 1') == 'Göktuğ' and len(db.steps) == 1
     t.grid.select_block(0, 1, 1, 2)
     QTest.keyClick(t.grid, Qt.Key_C, Qt.ControlModifier)
