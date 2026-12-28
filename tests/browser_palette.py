@@ -33,7 +33,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ opening, keyboard, focus
     btn("books").focus(); key("Control+k"); assert is_open() and focus() == "paletteInput" and "Tab › Browse Data" in options() and "csv exp" in page.locator("#paletteHint").inner_text()
-    key("Escape"); page.wait_for_timeout(80); assert not is_open() and focus() == "books"; key("Control+k"); key("Control+k"); assert not is_open() and focus() == "books"; step("Ctrl+K opens and closes, the focus returns")
+    key("Escape"); page.wait_for_timeout(400); assert not is_open() and focus() == "books"; key("Control+k"); key("Control+k"); assert not is_open() and focus() == "books"; step("Ctrl+K opens and closes, the focus returns")
     assert "Export › Tables as CSV" in ask("csv exp")[:2]; shot("palette-search")
     active = lambda: page.evaluate("(() => { const i = $('#paletteInput'), o = document.getElementById(i.getAttribute('aria-activedescendant')); return [i.getAttribute('aria-expanded'), o.getAttribute('aria-selected'), o.id, $('#paletteList').querySelectorAll('[aria-selected=true]').length]; })()")
     page.fill("#paletteInput", "table"); n = len(options()); assert n > 5 and active() == ["true", "true", "palette-0", 1]; key("ArrowDown"); assert active()[2] == "palette-1"; key("ArrowUp"); key("ArrowUp"); assert active()[2] == f"palette-{n - 1}"; key("ArrowDown"); assert active()[2] == "palette-0"

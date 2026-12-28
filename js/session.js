@@ -275,7 +275,7 @@ const Session = {
       meta.attached && 'Attached databases have to be attached again.'
     ].filter(Boolean).join(' ');
     Session.bar = el('section', { class: 'session-notice', 'aria-label': 'Saved session' },
-      el('p', { role: 'status' }, el('strong', {}, `${db.name} was reopened.`), ` Saved in this browser on ${new Date(meta.time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. ${text}`),
+      el('p', { role: 'status' }, el('strong', {}, `${db.name} was reopened.`), ` Saved ${window.desktop ? 'on this computer' : 'in this browser'} on ${new Date(meta.time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. ${text}`),
       el('div', { class: 'row' }, button('Open the sample instead', () => App.replace(App.sample)), button('Close', () => Session.hide(), { class: 'plain' })));
     if (lost) Session.bar.classList.add('lost');
     $('header').after(Session.bar);

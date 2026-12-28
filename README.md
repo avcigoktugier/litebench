@@ -17,6 +17,26 @@ builds `LiteBench.html` again.
 
 A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavuzu.pdf](docs/LiteBench-kullanim-kilavuzu.pdf) (Turkish).
 
+## Desktop program
+
+The same program also runs as a Windows desktop application, built with Electron. It shows the page above in its own window and adds
+what a browser cannot do:
+
+- A double-click on a `.db`, `.sqlite` or `.sqlite3` file opens it (after installing with the setup file).
+- *Write Changes* writes back to the file it came from, whichever way it was opened. The file is written next to the old one and then renamed, so a crash cannot leave half a database.
+- A program menu with *Open* (Ctrl+O), *Save as*, zoom and full screen. Closing the window asks first when changes are not saved.
+
+```
+cd desktop
+npm install          once; downloads Electron
+npm start            runs the program from the sources
+npm test             11 steps through the real program
+npm run dist         makes the setup file and a portable .exe in desktop/dist
+```
+
+The page has no access to the computer. It can read and write only files that the user chose in a dialog or opened by double-click
+(`desktop/main.js` keeps the list, `desktop/preload.js` is the whole interface between the two).
+
 ## What DB Browser for SQLite cannot do
 
 | Tool | What it is for |
@@ -73,7 +93,7 @@ All keys are listed under *Database, Keyboard shortcuts*.
 - **Other languages for the interface**, and several Browse windows side by side.
 - **Very large files:** the whole database is held in memory.
 - A SELECT can be stopped while nothing is pending. With pending changes it runs in the page itself and cannot be interrupted.
-- Chrome and Edge can write back to a file opened with *Open*. Other browsers save a download instead.
+- Chrome and Edge can write back to a file opened with *Open*. Other browsers save a download instead. The desktop program always writes back.
 
 ## How it is built
 
@@ -96,6 +116,8 @@ Plain HTML, CSS and JavaScript, without a framework. The SQLite engine is the re
  js/xlsx.js  csv.js  sqltext.js    Excel, CSV, SQL as text
 
  LiteBench.html                everything above in one file, made by tools/bundle.py
+ js/desktop.js                 file access by path, used only inside the desktop program
+ desktop/main.js  preload.js   the desktop program: window, menu, dialogs, reading and writing files
 ```
 
 Decisions worth knowing:

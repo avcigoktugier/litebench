@@ -21,12 +21,12 @@ const Welcome = {
     const choice = (title, text, action) => el('button', { type: 'button', onclick: () => { node.close(); action(); } }, el('strong', {}, title), el('span', {}, text));
     const node = el('dialog', { class: 'welcome', 'aria-labelledby': 'welcomeTitle', 'aria-describedby': 'welcomeText', onclose: () => node.remove(), ondrop: () => node.close() },
       el('h2', { id: 'welcomeTitle' }, 'Welcome to LiteBench'),
-      el('p', { id: 'welcomeText' }, 'LiteBench shows, edits and queries SQLite databases in your browser. Your data never leaves this computer.'),
+      el('p', { id: 'welcomeText' }, `LiteBench shows, edits and queries SQLite databases ${window.desktop ? 'on your computer' : 'in your browser'}. Your data never leaves this computer.`),
       el('div', { class: 'welcome-choices' },
         choice('Open my own database', 'Choose an SQLite file from this computer.', () => App.openDialog()),
         choice('Explore the sample library', 'Books, members and loans, all invented. Change anything you like.', () => Welcome.explore()),
         choice('Practise SQL', 'Short exercises, from the first SELECT on, checked automatically.', () => { App.show(Tools); Tools.open('practice'); })),
-      el('p', { class: 'hint' }, 'You can also drop a file anywhere on this page. To see this again, choose Welcome in the Database menu.'),
+      el('p', { class: 'hint' }, 'You can also drop a file anywhere on this window. To see this again, choose Welcome in the Database menu.'),
       el('div', { class: 'dialog-buttons' }, button('Take the tour', () => { node.close(); Welcome.tour(); }), button('Close', () => node.close())));
     document.body.append(node);
     node.showModal();
