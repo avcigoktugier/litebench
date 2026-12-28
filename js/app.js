@@ -13,7 +13,7 @@ const App = {
     Dock.init();
     $('#toolbar').append(
       menu('Database', [['New database', () => Templates.dialog()], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
-        ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
+        ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Load exercise set', () => PracticeDesk.pick()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
       button('Open', () => App.openDialog()),
       App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }),
       App.revertButton = button('Revert Changes', () => App.revert()),
@@ -40,6 +40,7 @@ const App = {
         if (/\.(csv|tsv|xlsx|json)$/i.test(f.name)) await Files.importFile(f);
         else if (/\.sql$/i.test(f.name)) await Files.runSqlFile(f);
         else if (/\.lbproj$/i.test(f.name)) await Files.openProject(f);
+        else if (/\.lb(set|result)$/i.test(f.name)) await PracticeDesk.load(f);
         else await App.openFile({ ...f, handle: null });
       }
     });
