@@ -286,3 +286,7 @@ dialog.tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: n
 .tool > .notice, .set-list .notice { max-width: 900px; } .set-data { padding: 8px 0 0 14px; } .set-data summary { overflow-wrap: anywhere; } #practiceSet { max-width: 320px; }
 .tool > .field { max-width: 900px; } .hand-in { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
 .results td { padding-inline-end: 14px; white-space: nowrap; } .results button { min-width: 58px; } .results .solved { color: var(--leaf); } .results .unsolved { color: var(--brick); }
+/* session */
+.session-notice { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--line); border-inline-start: 4px solid var(--leaf); flex: none; font-size: 14px; }
+.session-notice.lost { border-inline-start-color: var(--brick); }
+.session-notice p { flex: 1 1 260px; } .session-notice button { min-height: 30px; padding-block: 2px; }

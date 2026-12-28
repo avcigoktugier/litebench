@@ -7,13 +7,12 @@ const App = {
     Prefs.load();
     try { App.SQL = await initSqlJs({ useOldExtensionFunctions: false }); }
     catch (e) { $('#view').replaceChildren(el('p', { class: 'empty' }, 'SQLite could not be started in this browser: ' + e.message)); return; }
-    App.db = App.sample();
-    Prefs.setUp(App.db);
+    if (!await Session.restore()) { App.db = App.sample(); Prefs.setUp(App.db); }
     App.views.forEach(v => v.build());
     Dock.init();
     $('#toolbar').append(
       menu('Database', [['New database', () => Templates.dialog()], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
-        ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Load exercise set', () => PracticeDesk.pick()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
+        ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Load exercise set', () => PracticeDesk.pick()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Forget saved session', () => Session.forget()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
       button('Open', () => App.openDialog()),
       App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }),
       App.revertButton = button('Revert Changes', () => App.revert()),
@@ -47,14 +46,15 @@ const App = {
     App.attached();
     Structure.selected = { type: 'table', name: 'books' };       // the first table of the sample, activity, is empty
     App.show(Structure);
-    Welcome.maybeShow();
+    Session.show();
+    Welcome.maybeShow(!!Session.bar);
   },
 
   sample() {
     const db = new Database(App.SQL, null, Sample.name);
     db.importSql(Sample.sql);
     db.commit();
-    db.unsaved = false; db.log.length = 0;
+    db.unsaved = false; db.log.length = 0; db.untouched = db.fingerprint();
     return db;
   },
 
@@ -83,6 +83,7 @@ const App = {
   },
 
   status() {
+    Session.touch();
     const { db } = App, objects = db.objects();
     App.writeButton.disabled = !App.dirty || db.readOnly;
     App.writeButton.className = App.dirty ? 'accent' : '';
