@@ -12,7 +12,7 @@ const App = {
     App.views.forEach(v => v.build());
     Dock.init();
     $('#toolbar').append(
-      menu('Database', [['New database', () => App.replace(() => new Database(App.SQL))], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
+      menu('Database', [['New database', () => Templates.dialog()], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
         ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()]]),
       button('Open', () => App.openDialog()),
       App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }),
