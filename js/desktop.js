@@ -36,6 +36,7 @@ const Desktop = window.desktop ? {
   },
 
   start() {
+    window.desktop.language(Lang.current);                   // for the question that Windows asks when the program is closed
     document.documentElement.classList.add('desktop');       // the header becomes the title bar, see style.css
     Files.pickDatabase = async () => {
       const path = await window.desktop.pickOpen();

@@ -1853,7 +1853,10 @@ const Turkish = {
   ' and ': ' ve ',
   'A number for your own program, stored in the file.': 'Kendi programınız için bir sayı, dosyada saklanır.',
   'A comment can answer another comment, so comments refer to their own table. post_tags gives a post any number of tags.': 'Bir yorum başka bir yoruma cevap olabilir, bu yüzden yorumlar kendi tablolarına başvurur. post_tags bir yazıya istenen sayıda etiket verir.',
-  'SQLCipher 4 (recommended)': 'SQLCipher 4 (önerilen)'
+  'SQLCipher 4 (recommended)': 'SQLCipher 4 (önerilen)',
+  'deleted together with the row in {0}': '{0} satırıyla birlikte silinir',
+  'left empty when the row in {0} is deleted': '{0} satırı silinince boş kalır',
+  'a row in {0} cannot be deleted while it is used': 'kullanılan bir {0} satırı silinemez'
 };
 if (typeof module !== 'undefined') module.exports = Turkish;
 
@@ -7856,7 +7859,7 @@ INSERT INTO fees (id, member_id, year, amount_cents, paid_on) VALUES
   // ---------------------------------------------------------------- the dialog
 
   /** What a foreign key does when the row it points to is deleted, in words. */
-  rule: l => ({ CASCADE: `deleted together with the row in ${l.to}`, 'SET NULL': `left empty when the row in ${l.to} is deleted`, RESTRICT: `a row in ${l.to} cannot be deleted while it is used` })[l.onDelete] || '',
+  rule: l => ({ CASCADE: T`deleted together with the row in ${l.to}`, 'SET NULL': T`left empty when the row in ${l.to} is deleted`, RESTRICT: T`a row in ${l.to} cannot be deleted while it is used` })[l.onDelete] || '',
 
   /** Asks what the new database starts with. The empty one is chosen at first, so Enter or one click is enough for it. */
   async dialog() {
@@ -9373,6 +9376,7 @@ const Desktop = window.desktop ? {
   },
 
   start() {
+    window.desktop.language(Lang.current);                   // for the question that Windows asks when the program is closed
     document.documentElement.classList.add('desktop');       // the header becomes the title bar, see style.css
     Files.pickDatabase = async () => {
       const path = await window.desktop.pickOpen();

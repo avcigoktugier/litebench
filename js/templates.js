@@ -516,7 +516,7 @@ INSERT INTO fees (id, member_id, year, amount_cents, paid_on) VALUES
   // ---------------------------------------------------------------- the dialog
 
   /** What a foreign key does when the row it points to is deleted, in words. */
-  rule: l => ({ CASCADE: `deleted together with the row in ${l.to}`, 'SET NULL': `left empty when the row in ${l.to} is deleted`, RESTRICT: `a row in ${l.to} cannot be deleted while it is used` })[l.onDelete] || '',
+  rule: l => ({ CASCADE: T`deleted together with the row in ${l.to}`, 'SET NULL': T`left empty when the row in ${l.to} is deleted`, RESTRICT: T`a row in ${l.to} cannot be deleted while it is used` })[l.onDelete] || '',
 
   /** Asks what the new database starts with. The empty one is chosen at first, so Enter or one click is enough for it. */
   async dialog() {

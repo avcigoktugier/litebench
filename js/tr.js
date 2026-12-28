@@ -1254,6 +1254,9 @@ const Turkish = {
   ' and ': ' ve ',
   'A number for your own program, stored in the file.': 'Kendi programınız için bir sayı, dosyada saklanır.',
   'A comment can answer another comment, so comments refer to their own table. post_tags gives a post any number of tags.': 'Bir yorum başka bir yoruma cevap olabilir, bu yüzden yorumlar kendi tablolarına başvurur. post_tags bir yazıya istenen sayıda etiket verir.',
-  'SQLCipher 4 (recommended)': 'SQLCipher 4 (önerilen)'
+  'SQLCipher 4 (recommended)': 'SQLCipher 4 (önerilen)',
+  'deleted together with the row in {0}': '{0} satırıyla birlikte silinir',
+  'left empty when the row in {0} is deleted': '{0} satırı silinince boş kalır',
+  'a row in {0} cannot be deleted while it is used': 'kullanılan bir {0} satırı silinemez'
 };
 if (typeof module !== 'undefined') module.exports = Turkish;

@@ -4,7 +4,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = requir
 const fs = require('node:fs'), path = require('node:path');
 
 const FILTERS = [{ name: 'SQLite databases', extensions: ['db', 'sqlite', 'sqlite3', 'db3', 's3db', 'sl3'] }, { name: 'All files', extensions: ['*'] }];
-let win = null, pageReady = false;
+let win = null, pageReady = false, turkish = false;
 const waiting = [];                   // files to open as soon as the page is ready
 
 /**
@@ -41,8 +41,9 @@ function createWindow() {
   win.on('closed', () => { win = null; });
   // The page asks "leave?" when changes are not saved to a file. Electron would silently refuse to close; ask the user instead.
   win.webContents.on('will-prevent-unload', event => {
-    const answer = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Close anyway', 'Cancel'], defaultId: 1, cancelId: 1,
-      message: 'Close without saving?', detail: 'There are changes that are not saved to a file.' });
+    const answer = dialog.showMessageBoxSync(win, { type: 'question', defaultId: 1, cancelId: 1, ...(turkish
+      ? { buttons: ['Yine de kapat', 'Vazgeç'], message: 'Kaydetmeden kapatılsın mı?', detail: 'Bir dosyaya kaydedilmemiş değişiklikler var.' }
+      : { buttons: ['Close anyway', 'Cancel'], message: 'Close without saving?', detail: 'There are changes that are not saved to a file.' }) });
     if (answer === 0) event.preventDefault();
   });
   // The page never leaves the program: no navigation, no new windows. Links to the web open in the browser.
@@ -105,6 +106,7 @@ ipcMain.handle('open-cell', async (_, name, bytes) => {
 ipcMain.handle('read-cell', (_, file) => { if (!cells.has(file)) throw new Error('This file was not chosen in LiteBench.'); return fs.promises.readFile(file); });
 app.on('quit', () => { for (const file of cells) try { fs.rmSync(path.dirname(file), { recursive: true, force: true }); } catch { /* still open in the other program */ } });
 
+ipcMain.on('language', (_, name) => { turkish = name === 'tr'; });
 ipcMain.on('ready', () => { pageReady = true; waiting.splice(0).forEach(f => win.webContents.send('open', f)); });
 
 if (!app.requestSingleInstanceLock()) app.quit();
