@@ -1,6 +1,7 @@
 /* desktop.js - used only inside the desktop program (see desktop/). There a file is known by its path, so LiteBench can
    write back to any file, also one that was opened by double-click. In a browser this file does nothing. */
 const Desktop = window.desktop ? {
+  KEYS: [['Ctrl+O', 'Open a database'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl++, Ctrl+-, Ctrl+0', 'Zoom in, out, normal size'], ['F11', 'Full screen']],
   /** Stands in for the browser's file handle: the same methods, backed by the file's path. Only path and name are stored with recent files. */
   Handle: class {
     constructor(path) { this.path = path; this.name = path.split(/[\\/]/).pop(); this.kind = 'file'; }
@@ -23,6 +24,7 @@ const Desktop = window.desktop ? {
   },
 
   start() {
+    document.documentElement.classList.add('desktop');       // the header becomes the title bar, see style.css
     Files.pickDatabase = async () => {
       const path = await window.desktop.pickOpen();
       if (!path) return null;

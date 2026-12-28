@@ -297,6 +297,10 @@ dialog.tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: n
 .session-notice { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--line); border-inline-start: 4px solid var(--leaf); flex: none; font-size: 14px; }
 .session-notice.lost { border-inline-start-color: var(--brick); }
 .session-notice p { flex: 1 1 260px; } .session-notice button { min-height: 30px; padding-block: 2px; }
+/* desktop: the header is the title bar. It moves the window, and leaves room for the window buttons. */
+.desktop header { position: sticky; top: 0; z-index: 30; min-height: 50px; app-region: drag; user-select: none;
+  padding-inline: calc(env(titlebar-area-x, 0px) + 14px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px); }
+.desktop :is(header button, .menu-list, dialog, #toasts) { app-region: no-drag; }
 </style>
 </head>
 <body>
@@ -7776,6 +7780,7 @@ if (typeof module !== 'undefined') module.exports = Session;
 /* desktop.js - used only inside the desktop program (see desktop/). There a file is known by its path, so LiteBench can
    write back to any file, also one that was opened by double-click. In a browser this file does nothing. */
 const Desktop = window.desktop ? {
+  KEYS: [['Ctrl+O', 'Open a database'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl++, Ctrl+-, Ctrl+0', 'Zoom in, out, normal size'], ['F11', 'Full screen']],
   /** Stands in for the browser's file handle: the same methods, backed by the file's path. Only path and name are stored with recent files. */
   Handle: class {
     constructor(path) { this.path = path; this.name = path.split(/[\\/]/).pop(); this.kind = 'file'; }
@@ -7798,6 +7803,7 @@ const Desktop = window.desktop ? {
   },
 
   start() {
+    document.documentElement.classList.add('desktop');       // the header becomes the title bar, see style.css
     Files.pickDatabase = async () => {
       const path = await window.desktop.pickOpen();
       if (!path) return null;
@@ -8040,7 +8046,7 @@ const App = {
 
   help() {
     dialog('Keyboard shortcuts', plainTable(['Keys', 'Action'], [['Ctrl+K', 'Search commands, tables and exercises'], ['Ctrl+S', 'Write changes'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo (outside text fields)'], ['Alt+1 to Alt+6', 'Change tab'], ['Ctrl+Enter or F5', 'Execute SQL'], ['Shift+F5', 'Execute the current statement'], ['Ctrl+Space', 'Suggest words'], ['Ctrl+/', 'Comment or uncomment lines'], ['Ctrl+F, F3', 'Find, find next'],
-      ['Arrows, Shift+arrows', 'Move, select cells'], ['Enter or typing', 'Edit the cell'], ['F4', 'Edit the record in a form'], ['Delete', 'Set cells to NULL'], ['Ctrl+C, Ctrl+V', 'Copy and paste cells, also from Excel'], ['Ctrl+click on a foreign key', 'Go to the row it refers to'], ['Ctrl+click on a title', 'Sort by several columns']]), { ok: 'Done' });
+      ['Arrows, Shift+arrows', 'Move, select cells'], ['Enter or typing', 'Edit the cell'], ['F4', 'Edit the record in a form'], ['Delete', 'Set cells to NULL'], ['Ctrl+C, Ctrl+V', 'Copy and paste cells, also from Excel'], ['Ctrl+click on a foreign key', 'Go to the row it refers to'], ['Ctrl+click on a title', 'Sort by several columns'], ...(window.desktop ? Desktop.KEYS : [])]), { ok: 'Done' });
   }
 };
 App.start();

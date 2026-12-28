@@ -18,6 +18,14 @@ main.started.then(async win => {
     ok('the page starts with the sample', await js('return App.db.name') === 'library.db');
     ok('the page has no access to Node', await js("return typeof require === 'undefined' && typeof process === 'undefined'"));
 
+    for (const width of [1360, 1000, 600]) {
+      win.setSize(width, 860); await sleep(400);
+      const r = await js(`const area = navigator.windowControlsOverlay.getTitlebarAreaRect(), header = document.querySelector('header'), last = Math.max(...[...document.querySelectorAll('#toolbar > *, #fileName, h1')].map(e => e.getBoundingClientRect().right));
+        return { shown: navigator.windowControlsOverlay.visible, last, free: area.right, height: header.offsetHeight, drag: getComputedStyle(header).getPropertyValue('app-region'), button: getComputedStyle(header.querySelector('button')).getPropertyValue('app-region') }`);
+      ok(`no frame, and nothing lies under the window buttons at ${width} px`, r.shown && r.last <= r.free && r.height >= 50 && r.drag === 'drag' && r.button === 'no-drag', JSON.stringify(r));
+    }
+    win.setSize(1360, 860);
+
     // A database file on disk, made from the sample.
     const file = path.join(tmp, 'kütüphane.db'), other = path.join(tmp, 'secret.db');
     fs.writeFileSync(file, Buffer.from(await js('return Array.from(App.db.toBytes())')));

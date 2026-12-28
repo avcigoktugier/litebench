@@ -1,7 +1,7 @@
 {
   "name": "litebench",
   "productName": "LiteBench",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "A clone of DB Browser for SQLite. Opens, edits and queries SQLite databases.",
   "author": "The LiteBench team",
   "license": "UNLICENSED",

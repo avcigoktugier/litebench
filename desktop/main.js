@@ -34,6 +34,8 @@ function openPath(file) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 420, minHeight: 500, show: false, backgroundColor: '#14120f', icon: path.join(__dirname, 'icon.ico'),
+    // No frame of Windows: the black bar of the page is the title bar, and only the three window buttons are drawn over it.
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#f6f3ee', height: 50 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   win.once('ready-to-show', () => win.show());
@@ -51,6 +53,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
 }
 
+/** With the frame hidden this menu is not visible on Windows. It is kept for its keys: Ctrl+O, zoom, F11. */
 function menu() {
   const send = command => () => win?.webContents.send('menu', command);
   Menu.setApplicationMenu(Menu.buildFromTemplate([

@@ -24,13 +24,13 @@ what a browser cannot do:
 
 - A double-click on a `.db`, `.sqlite` or `.sqlite3` file opens it (after installing with the setup file).
 - *Write Changes* writes back to the file it came from, whichever way it was opened. The file is written next to the old one and then renamed, so a crash cannot leave half a database.
-- A program menu with *Open* (Ctrl+O), *Save as*, zoom and full screen. Closing the window asks first when changes are not saved.
+- No frame around it: the black bar of the program is the title bar, it moves the window and holds the window buttons. Ctrl+O, Ctrl+Shift+S, zoom keys and F11 work. Closing the window asks first when changes are not saved.
 
 ```
 cd desktop
 npm install          once; downloads Electron
 npm start            runs the program from the sources
-npm test             11 steps through the real program
+npm test             14 steps through the real program
 npm run dist         makes the setup file and a portable .exe in desktop/dist
 ```
 
