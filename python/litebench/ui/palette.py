@@ -99,7 +99,7 @@ def collect(window):
     def exercise(number):
         tools.open('practice')
         tools.exercises.go(number)
-    items += [Command(f"{T('SQL practice')} › {e.level}", e.title, run=lambda n=n: exercise(n)) for n, e in enumerate(practice.exercises(), 1)]
+    items += [Command(f"{T('SQL practice')} › {e.level}", e.title, run=lambda n=n: exercise(n)) for n, e in enumerate(practice.exercises())]
     return items
 
 

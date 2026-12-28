@@ -151,4 +151,4 @@ def test_palette_opens_an_exercise(start):
     w.palette_.input.setText('no phone number')
     w.palette_.choose()
     ui.wait(100)
-    assert w.tab.id == 'tools' and w.tab.current == 'practice' and 'no phone number' in ' '.join(x.text() for x in w.tab.findChildren(type(w.file_name)) if x.isVisible())
+    assert w.tab.id == 'tools' and w.tab.current == 'practice' and '4. No phone number' in ' '.join(x.text() for x in w.tab.findChildren(type(w.file_name)) if x.isVisible())
