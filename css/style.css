@@ -238,3 +238,21 @@ dialog.tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: n
 .palette li small { max-width: 60%; }
 .palette kbd { font: 12px var(--mono); color: var(--mute); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; background: var(--soft); }
 .palette .hint { padding: 8px 14px; border-top: 1px solid var(--line); flex: none; }
+/* form */
+.record-dialog { width: min(780px, calc(100vw - 24px)); } .record-dialog form { padding-bottom: 0; }
+.record-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; }
+.record-dialog .record { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px 20px; }
+.record .field { position: relative; border-inline-start: 3px solid transparent; padding-inline-start: 8px; margin-inline-start: -11px; } .record .edited { border-color: var(--brick); } .record .long { grid-column: 1 / -1; }
+.record small { overflow-wrap: anywhere; } .record .problem { color: var(--brick); font-weight: 600; } .record .problem:empty { display: none; }
+.field-head { display: flex; align-items: center; gap: 4px; min-height: 26px; } .field-head > :first-child { font-weight: 600; font-size: 14px; flex: 1; overflow-wrap: anywhere; }
+.mini { font-size: 12px; min-height: 24px; padding: 0 7px; color: var(--mute); border-color: transparent; background: none; } .mini[aria-pressed=true] { color: var(--ink); font-weight: 600; border-color: var(--line); }
+.record input:not([type=checkbox]), .record textarea { width: 100%; } .record textarea { resize: vertical; } .record input[type=date], .record input[type=time], .record input[type=datetime-local] { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 5px 8px; min-height: 34px; }
+.record input:read-only:not([type=checkbox]), .record textarea:read-only { background: var(--soft); } .record [aria-invalid=true] { border-color: var(--brick) !important; box-shadow: inset 0 0 0 1px var(--brick); }
+.record ::placeholder { color: var(--mute); opacity: 1; font-style: italic; }
+.joined { display: flex; align-items: center; gap: 6px; } .joined input { flex: 1; } .joined .key { color: var(--mute); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .joined .key:empty { display: none; }
+.picker { position: relative; }
+.pick-list { position: absolute; z-index: 4; inset-inline: 0; top: calc(100% + 3px); max-height: 230px; overflow: auto; scroll-margin-bottom: 90px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 20px #0003; padding: 4px; }
+.pick-list [role=option] { display: flex; justify-content: space-between; gap: 12px; padding: 5px 8px; border-radius: 3px; cursor: pointer; } .pick-list [role=option]:hover, .pick-list [aria-selected=true] { background: var(--pick); }
+.pick-list span { overflow-wrap: anywhere; } .pick-list code { color: var(--mute); flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; } .pick-list small { display: block; padding: 5px 8px; }
+.blob-field { display: grid; gap: 6px; } .blob-box { display: flex; align-items: center; gap: 10px; min-height: 34px; color: var(--mute); } .blob-box img { max-width: 120px; max-height: 90px; min-width: 48px; image-rendering: pixelated; border: 1px solid var(--line); }
+.record-foot { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--line); margin-inline: -20px; padding: 12px 20px; display: grid; gap: 10px; } .record-foot .dialog-buttons { flex-wrap: wrap; } .record-foot .space { flex: 1; }
