@@ -40,6 +40,7 @@ const Browse = {
       onPaste: (r, c, matrix) => this.updateMany(matrix.flatMap((row, i) => row.map((v, j) => [r + i, c + j, v]))),
       onMenu: (c, e) => { this.grid.select(0, c); this.columnMenu.firstChild.click(); e.preventDefault(); },
       onFollow: (r, c) => this.follow(r, c),
+      onSummary: name => Summary.open(name),
       onResize: (c, w) => { this.s.widths[this.grid.columns[c].name] = w; },
       onRange: text => { this.range.textContent = text; },
       style: (r, c) => this.style(r, c)
@@ -58,6 +59,7 @@ const Browse = {
     if (!names.includes(this.table)) this.open(names.find(n => App.db.value(`SELECT 1 FROM ${Database.table(n)} LIMIT 1`)) || names[0] || null);
     const s = this.s, column = fn => () => { const c = this.grid.columns[this.grid.cell?.[1] ?? -1]; if (!c || c.noFilter) toast('Select a cell of the column first.'); else fn(c.name); };
     this.columnMenu = menu('Column', [
+      ['Summary', column(n => Summary.open(n))],
       ['Display format', column(n => this.formatDialog(n))], ['Conditional formats', column(n => this.rulesDialog(n))],
       ['Hide', column(n => { s.hidden.push(n); this.load(true); })], ['Freeze up to here', column(() => { s.freeze = this.grid.cell[1] + 1; this.load(true); })],
       ['Copy name', column(n => copyText(n))], ['Show statistics', column(() => { Tools.profileTable = this.table; App.show(Tools); Tools.open('quality'); })]]);
