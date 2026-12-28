@@ -393,6 +393,7 @@ class EditorTabs(QTabBar):
 # ---------------------------------------------------------------- the tab
 
 class Execute(Tab):
+    takes_focus = True
     def __init__(self, window):
         super().__init__(window)
         self.title = T('Execute SQL')

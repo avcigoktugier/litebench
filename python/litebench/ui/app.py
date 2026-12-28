@@ -27,8 +27,9 @@ DATABASES = '*.db *.sqlite *.sqlite3 *.db3 *.s3db *.sl3'
 
 
 class Tab(QWidget):
-    """A tab of the program. id and title are set by each class; needs_room hides the side panel."""
-    id, title, needs_room = '', '', False
+    """A tab of the program. id and title are set by each class; needs_room hides the side panel, takes_focus: it puts the
+    focus somewhere itself when it is shown."""
+    id, title, needs_room, takes_focus = '', '', False, False
 
     def __init__(self, window):
         super().__init__()
@@ -330,7 +331,8 @@ class Window(QWidget):
         for n, b in self.tab_buttons.items():
             b.setChecked(n == name)
         self.view.setCurrentWidget(self.tab)
-        self.tab.setFocus()                                 # otherwise Qt puts it on the first button
+        if not self.tab.takes_focus:
+            self.tab.setFocus()                             # otherwise Qt puts it on the first button
         self._panel()
         if name not in ('browse', 'execute') and hasattr(self.dock, 'set_cell'):
             self.dock.set_cell(None)
@@ -438,7 +440,7 @@ class Window(QWidget):
                     self.stop_button.show()
                     self.state_label.hide()
                 app.processEvents(QEventLoop.AllEvents, 5)
-            return self.stopped and db.can_stop             # see Database.step
+            return self.stopped
 
         app.installEventFilter(quiet)
         db.set_progress(beat, 5000)

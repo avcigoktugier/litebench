@@ -438,3 +438,11 @@ def test_another_page_size_keeps_settings_functions_and_attached_databases(libra
         library.undo()
     assert (library.pragma('foreign_keys'), library.pragma('recursive_triggers'), library.value("SELECT 'a' LIKE 'A'"), library.value('SELECT twice(4)')) == (0, 1, 0, 8)
     assert library.value('SELECT count(*) FROM other.p') == 3
+
+
+def test_an_error_in_the_progress_handler_never_stops_a_statement(people, capsys):
+    script(people, "INSERT INTO p(name) VALUES ('Can')")
+    people.set_progress(lambda: 1 / 0, 1000)
+    script(people, 'CREATE TABLE big AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 5000) SELECT i FROM n')
+    people.set_progress(None)
+    assert len(people.steps) == 2 and 'ZeroDivisionError' in capsys.readouterr().err

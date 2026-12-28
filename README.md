@@ -8,6 +8,8 @@ The interface is in English and Turkish.
 
 ![Diagram](docs/diagram.png)
 
+The same program also exists **in Python**, with Qt instead of a web page and without any JavaScript: see [python/README.md](python/README.md).
+
 ## Start
 
 For the Windows program see [Desktop program](#desktop-program). To try it without installing anything,

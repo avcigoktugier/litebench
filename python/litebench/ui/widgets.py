@@ -232,7 +232,7 @@ def toolbar(*children):
 
 def field(text, widget, hint=''):
     """A label above an input, with an optional explanation below."""
-    name = label(text, 'label', wrap=False)
+    name = label(text.replace('&', '&&'), 'label', wrap=False)
     name.setBuddy(widget)
     if not widget.accessibleName():
         widget.setAccessibleName(text)
@@ -409,7 +409,6 @@ class Dialog(QDialog):
         self.error.hide()
         self.body = column(*body, gap=12, stretch=True)
         self.ok_button = button(ok or 'OK', self.accept, 'danger' if danger else 'primary')
-        self.ok_button.setDefault(True)
         self.cancel_button = button(T('Cancel'), self.reject) if cancel else None
         area = scroll(self.body)
         layout = QVBoxLayout(self)
@@ -419,6 +418,9 @@ class Dialog(QDialog):
         layout.addWidget(area, 1)
         layout.addWidget(self.error)
         layout.addWidget(row('stretch', self.cancel_button, self.ok_button))
+        for b in self.findChildren(QPushButton):
+            b.setAutoDefault(False)
+        self.ok_button.setDefault(True)                     # only now: Enter presses the default button of the dialog it is in
         width = 1020 if wide else 560
         screen = (window.screen() if window else QApplication.primaryScreen()).availableGeometry()
         width = min(width, screen.width() - 40)

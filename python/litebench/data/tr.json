@@ -1327,5 +1327,13 @@
  "{0} of {1}": "{0} / {1}",
  "Stopped before a second database was made. Change an exercise to try again.": "İkinci veritabanı oluşturulmadan durduruldu. Yeniden denemek için bir alıştırmayı değiştirin.",
  "✓ solved, ✗ not solved, with the number of attempts up to the first right answer. Click a cell to see the answer. A second file of the same student replaces an older one. The table is gone when LiteBench is closed.": "✓ çözüldü, ✗ çözülmedi; yanındaki sayı ilk doğru cevaba kadarki deneme sayısıdır. Cevabı görmek için hücreye tıklayın. Aynı öğrencinin ikinci dosyası eskisinin yerine geçer. LiteBench kapatılınca tablo silinir.",
- "SQLite optimized what it found useful.": "SQLite yararlı bulduğu iyileştirmeleri yaptı."
+ "SQLite optimized what it found useful.": "SQLite yararlı bulduğu iyileştirmeleri yaptı.",
+ "Calendar": "Takvim",
+ "{0} to {1}": "{0} - {1}",
+ "character": "karakter",
+ "characters": "karakter",
+ "byte": "bayt",
+ "bytes": "bayt",
+ "filtered row": "süzülen satır",
+ "filtered rows": "süzülen satır"
 }

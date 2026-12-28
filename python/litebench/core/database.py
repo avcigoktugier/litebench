@@ -11,6 +11,7 @@ import re
 import sqlite3
 import tempfile
 import time
+import traceback
 import unicodedata
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -240,8 +241,15 @@ class Database:
         return self.con.execute('SELECT changes()').fetchone()[0]
 
     def set_progress(self, handler, every=20000):
-        """handler() is called while a statement runs, and stops it by returning True. None removes it."""
-        self.con.set_progress_handler(handler, every if handler else 0)
+        """handler() is called while a statement runs, and stops it by returning True, unless older changes would be lost
+        with it (see step). None removes it. An error in handler() must not count as Stop, which is what SQLite would do."""
+        def guarded():
+            try:
+                return bool(handler()) and self.can_stop
+            except Exception:
+                traceback.print_exc()
+                return False
+        self.con.set_progress_handler(guarded if handler else None, every if handler else 0)
 
     def interrupt(self):
         self.con.interrupt()
