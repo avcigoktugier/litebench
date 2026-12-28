@@ -53,7 +53,8 @@ const Browse = {
 
   later() { clearTimeout(this.timer); this.timer = setTimeout(() => { this.offset = 0; this.grid.cell = null; this.load(); }, Prefs.filterDelay); },
 
-  show() {
+  /** toolbarOnly: for the command palette, which reads the buttons while another tab is open. */
+  show(toolbarOnly = false) {
     const names = App.db.tableNames();
     if (!names.includes(this.table)) this.open(names.find(n => App.db.value(`SELECT 1 FROM ${Database.table(n)} LIMIT 1`)) || names[0] || null);
     const s = this.s, column = fn => () => { const c = this.grid.columns[this.grid.cell?.[1] ?? -1]; if (!c || c.noFilter) toast('Select a cell of the column first.'); else fn(c.name); };
@@ -73,7 +74,7 @@ const Browse = {
       menu('View', [['Refresh', () => this.load(true)], ['Clear sorting', () => { s.sort = []; this.load(true); }], [s.rowid ? 'Hide rowid' : 'Show rowid', () => { s.rowid = !s.rowid; this.show(); }], ['Show all columns', () => { s.hidden = []; s.freeze = 0; this.load(true); }], ['Find column', () => this.findColumn()],
         [s.viewKey ? 'Lock view editing' : 'Unlock view editing', () => this.unlock()], ['Text encoding', () => this.encodingDialog()], ['Clear all formats', () => { s.formats = {}; s.rules = {}; this.load(true); }], ['Print', () => this.print()]]),
       menu('Save', [['Rows as CSV', () => this.exportAll('csv')], ['Rows as Excel', () => this.exportAll('xlsx')], ['Rows as JSON', () => this.exportAll('json')], ['Filter as view', () => this.saveView()]]));
-    this.load(true);
+    if (!toolbarOnly) this.load(true);
   },
 
   open(table) { clearTimeout(this.timer); this.table = table; this.offset = 0; this.grid.cell = null; },
