@@ -151,8 +151,9 @@ class Flow(QWidget):
             old.deleteLater()
         self.children_ = [c for c in children if c is not None]
         for c in self.children_:
+            hidden = c.isHidden() and c.testAttribute(Qt.WA_WState_ExplicitShowHide)
             c.setParent(self)
-            c.show()
+            c.setVisible(not hidden)
             c.installEventFilter(self)
         self._place(self.width())
         self.updateGeometry()
@@ -307,41 +308,52 @@ def replace_children(widget, *children):
             layout.addStretch(1)
         else:
             layout.addWidget(child)
-            child.show()                                    # at once, so that the size of the parent is right
+            if not (child.isHidden() and child.testAttribute(Qt.WA_WState_ExplicitShowHide)):       # hidden on purpose stays hidden
+                child.show()                                # at once, so that the size of the parent is right
     layout.activate()
 
 
+def to_qt(text, at):
+    """The position of Qt for a position in a Python string. An emoji is one character and two units."""
+    return len(text[:at].encode('utf-16-le', 'surrogatepass')) // 2
+
+
+def from_qt(text, at):
+    return len(text.encode('utf-16-le', 'surrogatepass')[:2 * at].decode('utf-16-le', 'surrogatepass'))
+
+
 class SqlColors(QSyntaxHighlighter):
-    """Colors for SQL. Unclosed strings and comments may run over several lines, so the whole text is read once per change."""
+    """Colors for the lines of an editor. Each line is read alone; what is still open at its end is noted as the state of the line,
+    so typing in a long script stays quick."""
+    OPEN = ['', '/*', "'", '"', '`', '[']
+    CLOSED = {'/*': r'/\*[\s\S]*?\*/', "'": r"[xX]?'(?:[^']|'')*'", '"': r'"(?:[^"]|"")*"', '`': r'`(?:[^`]|``)*`', '[': r'\[[^\]]*\]'}
+    KINDS = {'keyword': ('brick', 'keywordColor'), 'string': ('string', 'stringColor'), 'number': ('number', 'numberColor'), 'comment': ('mute', 'commentColor')}
 
     def __init__(self, document, prefs=None):
         super().__init__(document)
-        self.prefs, self.kinds, self.text = prefs, [], None
+        self.prefs = prefs
 
-    def formats(self):
-        def make(name, setting, bold=False):
-            f = QTextCharFormat()
-            chosen = self.prefs[setting] if self.prefs else ''
-            f.setForeground(QColor(chosen) if chosen else theme.color(name))
-            if bold:
-                f.setFontWeight(QFont.Bold)
-            return f
-        return {'keyword': make('brick', 'keywordColor', True), 'string': make('string', 'stringColor'), 'number': make('number', 'numberColor'), 'comment': make('mute', 'commentColor')}
+    def format_of(self, kind):
+        name, setting = self.KINDS[kind]
+        f = QTextCharFormat()
+        chosen = self.prefs[setting] if self.prefs else ''
+        f.setForeground(QColor(chosen) if chosen else theme.color(name))
+        return f                                            # keywords are not bold: the line would move while a word is typed
 
     def highlightBlock(self, text):
-        whole = self.document().toPlainText()
-        if whole != self.text:
-            self.text, self.kinds = whole, [t for t in tokenize(whole) if t.kind in ('keyword', 'string', 'number', 'comment')]
-            later(self, self.rehighlight)                   # a string opened here changes the lines below
-        start = self.currentBlock().position()
-        end, formats = start + len(text), self.formats()
-        for t in self.kinds:
-            if t.start >= end:
-                break
-            stop = t.start + len(t.text)
-            if stop > start:
-                a, b = max(t.start, start), min(stop, end)
-                self.setFormat(a - start, b - a, formats[t.kind])
+        before = self.OPEN[max(0, self.previousBlockState())]
+        tokens, state = tokenize(before + text), 0
+        for t in tokens:
+            if t.kind in self.KINDS:
+                start = max(0, t.start - len(before))
+                a, b = to_qt(text, start), to_qt(text, t.start + len(t.text) - len(before))
+                self.setFormat(a, b - a, self.format_of(t.kind))
+        if tokens:
+            last = tokens[-1].text
+            opener = '/*' if last.startswith('/*') else "'" if tokens[-1].kind == 'string' else last[0] if tokens[-1].kind == 'name' else ''
+            if opener and not re.fullmatch(self.CLOSED[opener], last):
+                state = self.OPEN.index(opener)
+        self.setCurrentBlockState(state)
 
 
 def sql_block(sql, prefs=None, max_height=0):
@@ -373,7 +385,7 @@ def plain_table(columns, rows, max_rows=None):
             if isinstance(v, QWidget):
                 t.setCellWidget(r, c, v)
             else:
-                text = T('BLOB, {0} bytes', f'{len(v):,}') if isinstance(v, bytes) else '' if v is None else v if isinstance(v, str) else text_of(v)
+                text = T('BLOB, {0} bytes', f'{len(v):,}') if isinstance(v, bytes) else 'NULL' if v is None else v if isinstance(v, str) else text_of(v)
                 item = QTableWidgetItem(text)
                 item.setToolTip(f'<span>{escape(text)}</span>' if len(text) > 40 else '')
                 t.setItem(r, c, item)

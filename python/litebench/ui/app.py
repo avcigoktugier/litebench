@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QEventLoop, QObject, QPoint, QProcess, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QPlainTextEdit, QSpinBox, QSplitter, QStackedWidget, QTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QPlainTextEdit, QSpinBox, QSplitter, QStackedWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget
 
 from ..core import cipher, i18n
 from ..core.database import Database
@@ -143,6 +143,7 @@ class Window(QWidget):
         self.header = Header(self)
         logo = label('LiteBench', wrap=False)
         logo.setObjectName('logo')
+        logo.setMinimumWidth(100)
         self.file_name = label('', wrap=False)
         self.search = button('', self.open_palette, name='search')
         self.search.setAccessibleName(T('Search commands'))
@@ -170,6 +171,9 @@ class Window(QWidget):
                 bar.addSpacing(item)
             else:
                 bar.addWidget(item)
+                if isinstance(item, QToolButton):           # a menu without its whole name helps nobody
+                    item.ensurePolished()
+                    item.setMinimumWidth(item.sizeHint().width())
         if self.own_buttons:
             bar.addSpacing(8)
             self.window_buttons = [button('', fn, 'window', tip, name) for fn, tip, name in ((self.showMinimized, T('Minimize'), 'minimizeWindow'), (self.toggle_maximized, T('Maximize'), 'maximizeWindow'), (self.close, T('Close'), 'closeWindow'))]
@@ -210,7 +214,7 @@ class Window(QWidget):
         self.body.setStretchFactor(0, 1)
         self.body.setStretchFactor(1, 0)
         self.body.setCollapsible(0, False)
-        self.dock.setMinimumWidth(300)
+        self.dock.setMinimumWidth(330)
 
         footer = QWidget()
         footer.setObjectName('footer')
@@ -401,6 +405,7 @@ class Window(QWidget):
         narrow = self.width() < 1240
         self.revert_button.setText(T('Revert') if narrow else T('Revert Changes'))
         self.write_button.setText(T('Write') if narrow else T('Write Changes'))
+        self.file_name.setVisible(self.width() >= 1130)
         self._place_toasts()
 
     def attempt(self, fn):
@@ -437,7 +442,7 @@ class Window(QWidget):
         app.installEventFilter(quiet)
         db.set_progress(beat, 5000)
         try:
-            yield
+            yield beat                                      # to be called between many short statements
         finally:
             db.set_progress(None)
             app.removeEventFilter(quiet)

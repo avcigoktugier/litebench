@@ -144,20 +144,40 @@ class Database:
         self.log = []
         self.on_log = lambda entry: None
         self.wal = False        # the file asks for write-ahead logging; memory cannot do that, so it is noted here
-        self.con = sqlite3.connect(':memory:', isolation_level=None, check_same_thread=False)
-        self.con.text_factory = lambda b: b.decode('utf-8', 'replace')
-        if data:
-            self._load(data)
-        self.query('SELECT count(*) FROM sqlite_master', log=False)     # fails here if this is no database
+        self._callables = {}
+        self._connect(data)
         self.run('PRAGMA foreign_keys = ON')
-        self.con.create_function('regexp', 2, lambda p, t: 0 if t is None else int(re.search(p, text_of(t)) is not None), deterministic=True)
-        self.con.create_function('fold', 1, lambda v: None if v is None or isinstance(v, bytes) else fold(text_of(v)), deterministic=True)
         if read_only:
             self.run('PRAGMA query_only = ON')
 
-    def _load(self, data):
-        self.wal = data[18:20] == b'\x02\x02'
-        self.con.deserialize(data[:18] + b'\x01\x01' + data[20:] if self.wal else bytes(data))
+    def _connect(self, data):
+        self.con = sqlite3.connect(':memory:', isolation_level=None, check_same_thread=False)
+        self.con.text_factory = lambda b: b.decode('utf-8', 'replace')
+        if data:
+            self.wal = data[18:20] == b'\x02\x02'
+            self.con.deserialize(data[:18] + b'\x01\x01' + data[20:] if self.wal else bytes(data))
+        self.query('SELECT count(*) FROM sqlite_master', log=False)     # fails here if this is no database
+        self.con.create_function('regexp', 2, lambda p, t: 0 if t is None else int(re.search(p, text_of(t)) is not None), deterministic=True)
+        self.con.create_function('fold', 1, lambda v: None if v is None or isinstance(v, bytes) else fold(text_of(v)), deterministic=True)
+        for name, fn in self._callables.items():
+            self.con.create_function(name, -1, fn)
+
+    CONNECTION_SETTINGS = ('foreign_keys', 'recursive_triggers', 'ignore_check_constraints', 'automatic_index', 'secure_delete', 'query_only')
+
+    def _reconnect(self, data):
+        """Loads other content. A new connection is needed for that: loading a file with another page size into the old one
+        can crash SQLite. Settings, functions and attached databases move along."""
+        settings = {p: self.value(f'PRAGMA {p}') for p in self.CONNECTION_SETTINGS}
+        case_sensitive, others, old = not self.value("SELECT 'a' LIKE 'A'"), [(a.schema, self._export(a.schema)) for a in self.attached], self.con
+        self._connect(data)
+        old.close()
+        self.run(*(f'PRAGMA {p} = {v}' for p, v in settings.items() if v is not None and p != 'query_only'))
+        if case_sensitive:
+            self.run('PRAGMA case_sensitive_like = 1')
+        for schema, content in others:
+            self.run(f"ATTACH DATABASE ':memory:' AS {ident(schema)}")
+            self.con.deserialize(content[:18] + b'\x01\x01' + content[20:], name=schema)
+        self.run(f"PRAGMA query_only = {settings['query_only'] or 0}")
 
     def close(self):
         self.con.close()
@@ -227,7 +247,7 @@ class Database:
 
     def add_function(self, name, fn, code):
         self.con.create_function(name, -1, fn)
-        self.functions[name] = code
+        self._callables[name], self.functions[name] = fn, code
 
     # ---------------------------------------------------------------- Write / Revert Changes
 
@@ -827,7 +847,7 @@ class Database:
         elif name == 'page_size':                           # only takes effect when the file is built again
             data = self._through_file(f'PRAGMA page_size = {int(value)}', 'VACUUM')
             self.add_log('app', f'PRAGMA page_size = {int(value)}')
-            self.con.deserialize(data)
+            self._reconnect(data)
         else:
             self.query(f'PRAGMA {name} = {value}')
             if name == 'auto_vacuum':

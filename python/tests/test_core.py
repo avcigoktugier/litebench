@@ -426,3 +426,16 @@ def test_a_writing_statement_cannot_be_stopped_while_older_changes_are_pending(p
         script(people, 'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n) SELECT count(*) FROM n')
     people.set_progress(None)
     assert people.pending and len(people.steps) == 2
+
+
+def test_another_page_size_keeps_settings_functions_and_attached_databases(library, people):
+    library.attach('other', 'other.db', people.to_bytes())
+    library.add_function('twice', lambda a: 2 * a, 'lambda a: 2 * a')
+    script(library, 'PRAGMA foreign_keys = 0; PRAGMA recursive_triggers = 1; PRAGMA case_sensitive_like = 1')
+    for size in (512, 65536, 1024, 8192) * 3:
+        library.set_pragma('page_size', size)
+        assert library.pragma('page_size') == size and library.value('PRAGMA integrity_check') == 'ok' and library.browse('loans').total == 420
+        library.update_cell(library.describe('books'), [1], 'title', 'x' * 3000)
+        library.undo()
+    assert (library.pragma('foreign_keys'), library.pragma('recursive_triggers'), library.value("SELECT 'a' LIKE 'A'"), library.value('SELECT twice(4)')) == (0, 1, 0, 8)
+    assert library.value('SELECT count(*) FROM other.p') == 3

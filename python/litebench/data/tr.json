@@ -1310,5 +1310,21 @@
  "The file {0} has changed or is gone, so Write Changes asks for a place.": "{0} dosyası değişmiş ya da yok, bu yüzden Değişiklikleri Kaydet yer soracak.",
  "This database is encrypted, so no readable copy is kept for the next start. Write your changes before you close the program.": "Bu veritabanı şifreli, bu yüzden bir sonraki başlangıç için okunabilir kopya saklanmıyor. Programı kapatmadan önce değişikliklerinizi kaydedin.",
  "This database is larger than {0} MB, so no copy is kept for the next start. Write your changes before you close the program.": "Bu veritabanı {0} MB'tan büyük, bu yüzden bir sonraki başlangıç için kopya saklanmıyor. Programı kapatmadan önce değişikliklerinizi kaydedin.",
- "No copy of this database could be kept. Write your changes before you close the program.": "Bu veritabanının kopyası saklanamadı. Programı kapatmadan önce değişikliklerinizi kaydedin."
+ "No copy of this database could be kept. Write your changes before you close the program.": "Bu veritabanının kopyası saklanamadı. Programı kapatmadan önce değişikliklerinizi kaydedin.",
+ "keyword": "anahtar sözcük",
+ "function": "işlev",
+ "{0} is not allowed in JSON.": "JSON içinde {0} kullanılamaz.",
+ "This JSON is nested too deeply.": "Bu JSON çok fazla iç içe geçmiş.",
+ "This kind of value cannot be opened in another program. Save it as a file instead.": "Bu tür bir değer başka programda açılamaz. Bunun yerine dosya olarak kaydedin.",
+ "{0} by {1}": "{1} sütununa göre {0}",
+ "The expression gives no value.": "İfade bir değer vermiyor.",
+ "Only the beginning is shown. Save the value as a file to see all of it.": "Yalnızca başı gösteriliyor. Tamamını görmek için değeri dosya olarak kaydedin.",
+ "No program was found for this kind of file.": "Bu dosya türü için bir program bulunamadı.",
+ "Double-click or drag inserts": "Çift tıklayınca ya da sürükleyince ekle",
+ " It could not be stored on this computer, so load it again next time.": " Bu bilgisayarda saklanamadı, bir dahaki sefere yeniden yükleyin.",
+ "The set, your answers and your progress in it are deleted from this computer. The file stays where it is.": "Set, cevaplarınız ve ilerlemeniz bu bilgisayardan silinir. Dosya olduğu yerde kalır.",
+ "from the set file": "set dosyasından",
+ "{0} of {1}": "{0} / {1}",
+ "Stopped before a second database was made. Change an exercise to try again.": "İkinci veritabanı oluşturulmadan durduruldu. Yeniden denemek için bir alıştırmayı değiştirin.",
+ "✓ solved, ✗ not solved, with the number of attempts up to the first right answer. Click a cell to see the answer. A second file of the same student replaces an older one. The table is gone when LiteBench is closed.": "✓ çözüldü, ✗ çözülmedi; yanındaki sayı ilk doğru cevaba kadarki deneme sayısıdır. Cevabı görmek için hücreye tıklayın. Aynı öğrencinin ikinci dosyası eskisinin yerine geçer. LiteBench kapatılınca tablo silinir."
 }
