@@ -2,6 +2,7 @@
    A copy is the database file as it was last written, plus a record of every pending action. The file alone is not enough:
    pending changes live in an open SQLite transaction, and SQLite refuses to copy a database out of one. So the statements of
    each action are recorded while they run, and run again after the reload. They become pending actions again, with Undo and Revert. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined') globalThis.Database ??= require('./database.js');
 
 const Session = {
@@ -84,7 +85,7 @@ const Session = {
     db.step(fn, label);
     const step = db.steps.at(-1);
     step.time = new Date(time);
-    if (step.redo.changes !== changes) throw new Error(`${label} changed ${step.redo.changes} rows instead of ${changes}.`);
+    if (step.redo.changes !== changes) throw new Error(T`${label} changed ${step.redo.changes} rows instead of ${changes}.`);
   },
 
   /** Gives the database the content of an SQL dump, as one pending action. Used when the actions cannot be repeated one by one. */
@@ -136,19 +137,19 @@ const Session = {
         db.muted = true;
         if (meta.script !== null) {
           joined = meta.count > 1;
-          Session.apply(db, meta.script, joined || !steps[0] ? `Restored changes (${meta.count})` : steps[0].label);
+          Session.apply(db, meta.script, joined || !steps[0] ? T`Restored changes (${meta.count})` : steps[0].label);
           if (steps.at(-1)) db.steps.at(-1).time = new Date(steps.at(-1).time);
         }
         else {
-          if (steps.length !== meta.count || steps.some(s => !s?.ops)) throw new Error('A part of the record is missing.');
+          if (steps.length !== meta.count || steps.some(s => !s?.ops)) throw new Error(T('A part of the record is missing.'));
           steps.forEach(s => Session.replay(db, s));
           Session.applySettings(db, meta.settings);
         }
         ['user_version', 'application_id'].forEach((p, i) => { if (Number(db.pragma(p)) !== meta.numbers[i]) db.db.run(`PRAGMA ${p} = ${Number(meta.numbers[i])}`); });
-        if (meta.check !== null && Session.check(db) !== meta.check) throw new Error('The content is not the same.');
+        if (meta.check !== null && Session.check(db) !== meta.check) throw new Error(T('The content is not the same.'));
         db.muted = false;
       } catch (e) {                       // never show half of the changes: start again from the written state
-        console.warn('Session recovery:', e.message);
+        console.warn(T('Session recovery:'), e.message);
         db.close(); db = open(); lost = meta.count; joined = false;
       }
     }
@@ -179,7 +180,7 @@ const Session = {
   write(action) {
     return new Promise((resolve, reject) => {
       const t = Session.store.transaction(['meta', 'parts'], 'readwrite');
-      t.oncomplete = resolve; t.onabort = t.onerror = () => reject(t.error || new Error('The browser stopped the storage.'));
+      t.oncomplete = resolve; t.onabort = t.onerror = () => reject(t.error || new Error(T('The browser stopped the storage.')));
       action(t.objectStore('meta'), t.objectStore('parts'));
       t.commit?.();                                       // do not wait: the page may be closing
     });
@@ -237,7 +238,7 @@ const Session = {
         });
       } catch (e) {                                       // not even the written state can be opened
         await Session.remove(Session.id);
-        toast(`The saved copy of ${meta.name} is damaged and cannot be opened: ${e.message}`, true);
+        toast(T`The saved copy of ${meta.name} is damaged and cannot be opened: ${e.message}`, true);
         return false;
       }
       App.db = Session.kept = result.db;
@@ -245,9 +246,9 @@ const Session = {
       return true;
     };
     try {
-      return await Promise.race([work(), new Promise((_, reject) => setTimeout(() => { late = true; reject(new Error('The storage does not answer.')); }, 5000))]);
+      return await Promise.race([work(), new Promise((_, reject) => setTimeout(() => { late = true; reject(new Error(T('The storage does not answer.'))); }, 5000))]);
     } catch (e) {
-      console.warn('Session recovery:', e.message || e);
+      console.warn(T('Session recovery:'), e.message || e);
       if (Session.id) await Session.fresh();              // whatever is stored there may still be readable next time
       return false;
     }
@@ -258,25 +259,24 @@ const Session = {
     addEventListener('pagehide', () => Session.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden && Session.timer) Session.save(); });
     if (!Session.restored) return;
-    const { db, lost, joined, meta } = Session.restored, n = meta.count, many = n === 1 ? 'change' : 'changes';
+    const { db, lost, joined, meta } = Session.restored, n = meta.count, many = n === 1 ? T('change') : T('changes');
     Session.restored = null;
     try {
       const v = JSON.parse(meta.view);
-      Browse.settings = Object.fromEntries(Object.entries(v.browse).map(([t, s]) => [t, { ...Browse.fresh(), ...s }]));
-      Browse.table = v.table; Structure.selected = v.selected; Diagram.places = v.places; Object.assign(Dock.plot, v.plot);
+      Browse.restore(v.windows || { table: v.table, settings: v.browse }); Structure.selected = v.selected; Diagram.places = v.places; Object.assign(Dock.plot, v.plot);
       Pragmas.likeState = !!meta.settings.case_sensitive_like;
-      App.show(App.views.find(x => x.title === v.tab) || Structure);
+      App.show(App.views[v.view] || App.views.find(x => x.title === v.tab) || Structure);
       if (App.tab === Browse && v.offset) { Browse.offset = v.offset; Browse.load(true); }
-    } catch (e) { console.warn('Session recovery:', e.message); App.show(Structure); }
+    } catch (e) { console.warn(T('Session recovery:'), e.message); App.show(Structure); }
     const text = [
-      n && !lost && (joined ? `Its ${n} pending changes are back as one action: undo, write or revert them together.` : `${n} pending ${many} ${n === 1 ? 'is' : 'are'} back too.`),
-      lost && `${lost} ${many} that ${n === 1 ? 'was' : 'were'} not written could not be brought back. You see the last written state.`,
-      meta.linked && 'Write Changes now saves a download, because the link to the file is not kept.',
-      meta.attached && 'Attached databases have to be attached again.'
+      n && !lost && (joined ? T`Its ${n} pending changes are back as one action: undo, write or revert them together.` : T`${n} pending ${many} ${n === 1 ? T('is') : T('are')} back too.`),
+      lost && T`${lost} ${many} that ${n === 1 ? T('was') : T('were')} not written could not be brought back. You see the last written state.`,
+      meta.linked && T('Write Changes now saves a download, because the link to the file is not kept.'),
+      meta.attached && T('Attached databases have to be attached again.')
     ].filter(Boolean).join(' ');
-    Session.bar = el('section', { class: 'session-notice', 'aria-label': 'Saved session' },
-      el('p', { role: 'status' }, el('strong', {}, `${db.name} was reopened.`), ` Saved ${window.desktop ? 'on this computer' : 'in this browser'} on ${new Date(meta.time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. ${text}`),
-      el('div', { class: 'row' }, button('Open the sample instead', () => App.replace(App.sample)), button('Close', () => Session.hide(), { class: 'plain' })));
+    Session.bar = el('section', { class: 'session-notice', 'aria-label': T('Saved session') },
+      el('p', { role: 'status' }, el('strong', {}, T`${db.name} was reopened.`), T` Saved ${window.desktop ? T('on this computer') : T('in this browser')} on ${new Date(meta.time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. ${text}`),
+      el('div', { class: 'row' }, button(T('Open the sample instead'), () => App.replace(App.sample)), button(T('Close'), () => Session.hide(), { class: 'plain' })));
     if (lost) Session.bar.classList.add('lost');
     $('header').after(Session.bar);
   },
@@ -311,7 +311,7 @@ const Session = {
       const why = Session.refusal(db);
       if (why) { Session.drop(); Session.tell(db, why); return; }
       const now = Session.capture(db, Session.last?.db === db ? Session.last : null), { id, stored } = Session;
-      Object.assign(now.meta, { linked: !!Files.handle, attached: db.attached.length, view: JSON.stringify({ tab: App.tab?.title, table: Browse.table, offset: Browse.offset, browse: Browse.settings, selected: Structure.selected && { type: Structure.selected.type, name: Structure.selected.name }, places: Diagram.places, plot: Dock.plot }) });
+      Object.assign(now.meta, { linked: !!Files.handle, attached: db.attached.length, view: JSON.stringify({ view: App.views.indexOf(App.tab), offset: Browse.windows[0].offset, windows: Browse.state(), selected: Structure.selected && { type: Structure.selected.type, name: Structure.selected.name }, places: Diagram.places, plot: Dock.plot }) });
       if (now.meta.script !== null) now.steps.forEach(s => { s.ops = null; });      // the script replaces them
       const parts = new Map([['base', now.base], ...now.steps.map(s => [s.id, s])]);
       Session.last = { ...now, db }; Session.stored = parts;
@@ -325,7 +325,7 @@ const Session = {
     Session.cost = performance.now() - t0;
   },
   failed(db, e) {
-    console.warn('Session recovery:', e?.message || e);
+    console.warn(T('Session recovery:'), e?.message || e);
     Session.last = Session.stored = null;                 // the next attempt writes everything
     if (Session.kept !== db) Session.remove(Session.id).catch(() => {});             // never bring back the database before this one
     Session.tell(db, 'full');
@@ -334,13 +334,13 @@ const Session = {
   drop() {
     if (Session.stored?.size === 0) return Promise.resolve();
     Session.last = null; Session.stored = new Map();
-    return Session.remove(Session.id).catch(e => { Session.stored = null; console.warn('Session recovery:', e?.message || e); });
+    return Session.remove(Session.id).catch(e => { Session.stored = null; console.warn(T('Session recovery:'), e?.message || e); });
   },
   /** Says once per database that it will not survive a reload. */
   tell(db, why) {
-    const text = { encrypted: 'This database is encrypted, so no readable copy is kept for the next start. Write your changes before you close the page.',
-      large: `This database is larger than ${Session.SIZE_LIMIT / 2 ** 20} MB, so no copy is kept for the next start. Write your changes before you close the page.`,
-      full: 'The browser could not keep a copy of this database. Write your changes before you close the page.' }[why];
+    const text = { encrypted: T('This database is encrypted, so no readable copy is kept for the next start. Write your changes before you close the page.'),
+      large: T`This database is larger than ${Session.SIZE_LIMIT / 2 ** 20} MB, so no copy is kept for the next start. Write your changes before you close the page.`,
+      full: T('The browser could not keep a copy of this database. Write your changes before you close the page.') }[why];
     if (!text || (Session.told?.db === db && Session.told.why === why)) return;
     Session.told = { db, why };
     toast(text);
@@ -349,15 +349,15 @@ const Session = {
   /** Deletes every copy that no other tab is using, and keeps none of the open database until it is opened again. */
   async forget() {
     clearTimeout(Session.timer); Session.timer = 0;
-    if (!Session.store) { toast('There is no saved session.'); return; }
+    if (!Session.store) { toast(T('There is no saved session.')); return; }
     Session.paused = App.db;
     try {
       Session.stored = null;
       await Session.remove(Session.id); Session.last = null; Session.stored = new Map();
       for (const id of await Session.read('meta', s => s.getAllKeys())) if (id !== Session.id && await Session.lock(id)) await Session.remove(id);
       Session.hide();
-      toast('The saved session was deleted. The open database is not kept for the next start any more.');
-    } catch (e) { toast('The saved session could not be deleted: ' + e.message, true); }
+      toast(T('The saved session was deleted. The open database is not kept for the next start any more.'));
+    } catch (e) { toast(T('The saved session could not be deleted: ') + e.message, true); }
   }
 };
 Database.recorder = Session.record;

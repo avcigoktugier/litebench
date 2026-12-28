@@ -5,7 +5,7 @@ const Look = {
 
   start() {
     Look.themeButton = button('', () => { Prefs.theme = Look.dark ? 'light' : 'dark'; Prefs.save(); Look.update(); }, { id: 'themeButton', class: 'icon group' });
-    Look.panelButton = button('', () => Look.setPanel(document.body.classList.contains('no-panel')), { id: 'panelButton', class: 'icon', 'aria-label': 'Side panel', title: 'Show or hide the side panel' });
+    Look.panelButton = button('', () => Look.setPanel(document.body.classList.contains('no-panel')), { id: 'panelButton', class: 'icon', 'aria-label': T('Side panel'), title: T('Show or hide the side panel') });
     $('#toolbar').append(Look.themeButton, Look.panelButton);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', Look.update);
     let open = true;
@@ -16,7 +16,7 @@ const Look = {
   /** The button names what a click does. Preferences can also change the theme, or let it follow the system again. */
   update() {
     if (!Look.themeButton) return;
-    const label = Look.dark ? 'Light mode' : 'Dark mode';
+    const label = Look.dark ? T('Light mode') : T('Dark mode');
     Look.themeButton.setAttribute('aria-label', label); Look.themeButton.title = label;
     Look.themeButton.classList.toggle('is-dark', Look.dark);
   },

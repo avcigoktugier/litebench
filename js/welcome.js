@@ -1,4 +1,5 @@
 /* welcome.js - the first visit: a dialog that says what LiteBench is, and a tour over the real screen. Only place() works without a screen. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 const Welcome = {
   KEY: 'litebench-welcome',
 
@@ -20,14 +21,15 @@ const Welcome = {
     if ($('dialog[open]')) return;
     const choice = (title, text, action) => el('button', { type: 'button', onclick: () => { node.close(); action(); } }, el('strong', {}, title), el('span', {}, text));
     const node = el('dialog', { class: 'welcome', 'aria-labelledby': 'welcomeTitle', 'aria-describedby': 'welcomeText', onclose: () => node.remove(), ondrop: () => node.close() },
-      el('h2', { id: 'welcomeTitle' }, 'Welcome to LiteBench'),
-      el('p', { id: 'welcomeText' }, `LiteBench shows, edits and queries SQLite databases ${window.desktop ? 'on your computer' : 'in your browser'}. Your data never leaves this computer.`),
+      el('h2', { id: 'welcomeTitle' }, T('Welcome to LiteBench')),
+      el('p', { id: 'welcomeText' }, T`LiteBench shows, edits and queries SQLite databases ${window.desktop ? T('on your computer') : T('in your browser')}. Your data never leaves this computer.`),
       el('div', { class: 'welcome-choices' },
-        choice('Open my own database', 'Choose an SQLite file from this computer.', () => App.openDialog()),
-        choice('Explore the sample library', 'Books, members and loans, all invented. Change anything you like.', () => Welcome.explore()),
-        choice('Practise SQL', 'Short exercises, from the first SELECT on, checked automatically.', () => { App.show(Tools); Tools.open('practice'); })),
-      el('p', { class: 'hint' }, 'You can also drop a file anywhere on this window. To see this again, choose Welcome in the Database menu.'),
-      el('div', { class: 'dialog-buttons' }, button('Take the tour', () => { node.close(); Welcome.tour(); }), button('Close', () => node.close())));
+        choice(T('Open my own database'), T('Choose an SQLite file from this computer.'), () => App.openDialog()),
+        choice(T('Explore the sample library'), T('Books, members and loans, all invented. Change anything you like.'), () => Welcome.explore()),
+        choice(T('Practise SQL'), T('Short exercises, from the first SELECT on, checked automatically.'), () => { App.show(Tools); Tools.open('practice'); })),
+      el('p', { class: 'hint' }, T('You can also drop a file anywhere on this window. To see this again, choose Welcome in the Database menu.')),
+      el('div', { class: 'dialog-buttons' }, button(T('Take the tour'), () => { node.close(); Welcome.tour(); }), button(T('Close'), () => node.close()),
+        ...Lang.LIST.filter(([id]) => id !== Lang.current).map(([id, name]) => button(name, () => { node.close(); Prefs.setLanguage(id); }, { class: 'plain language', lang: id }))));
     document.body.append(node);
     node.showModal();
   },
@@ -40,8 +42,8 @@ const Welcome = {
 
   /** An offer that can be ignored: it stays in the corner, without blocking the page, until it is answered. */
   offer() {
-    const go = button('Take the tour', () => Welcome.tour());
-    $('#toasts').replaceChildren(el('div', { class: 'toast tour-offer' }, el('span', {}, `New here? A tour in ${Welcome.STEPS.length} short steps.`), go, button('No thanks', e => e.target.parentNode.remove(), { class: 'plain' })));
+    const go = button(T('Take the tour'), () => Welcome.tour());
+    $('#toasts').replaceChildren(el('div', { class: 'toast tour-offer' }, el('span', {}, T`New here? A tour in ${Welcome.STEPS.length} short steps.`), go, button(T('No thanks'), e => e.target.parentNode.remove(), { class: 'plain' })));
     go.focus({ preventScroll: true });
   },
 
@@ -49,12 +51,12 @@ const Welcome = {
 
   /** target: what is highlighted, the first selector that is visible. view: the tab that must be open, otherwise the one the tour started from. */
   STEPS: [
-    { target: ['#toolbar'], title: 'Files and changes', text: 'Open, import and export files here. Your changes wait until you press Write Changes. Until then, Undo and Revert Changes take them back.' },
-    { target: ['#tabs'], title: 'The tabs', text: 'Each tab is another way to look at the same database: its structure, its rows, your own SQL, a diagram. Alt+1 to Alt+6 switch between them.' },
-    { target: ['#view .grid-wrap', '#view'], view: () => Browse, title: 'The work area', text: 'The open tab fills this area. In Browse Data, double-click a cell to change it, or type under a column title to filter.' },
-    { target: ['#dock'], view: () => Browse, title: 'The side panel', text: 'Edit Cell shows the full value of the cell you select. The other tabs draw a chart, log the SQL, list the schema and show the history of your changes.' },
-    { target: ['#status'], view: () => Browse, title: 'The status line', text: 'The first words tell you whether changes are waiting to be written. After them come the number of tables and a few facts about the database.' },
-    { target: ['#view .tool-list'], view: () => Tools, title: 'Tools and help', text: 'Tools can review your changes, search every table, check data quality and teach you SQL. Keyboard shortcuts and this tour are in the Database menu.' }
+    { target: ['#toolbar'], title: T('Files and changes'), text: T('Open, import and export files here. Your changes wait until you press Write Changes. Until then, Undo and Revert Changes take them back.') },
+    { target: ['#tabs'], title: T('The tabs'), text: T('Each tab is another way to look at the same database: its structure, its rows, your own SQL, a diagram. Alt+1 to Alt+6 switch between them.') },
+    { target: ['#view .grid-wrap', '#view'], view: () => Browse, title: T('The work area'), text: T('The open tab fills this area. In Browse Data, double-click a cell to change it, or type under a column title to filter.') },
+    { target: ['#dock'], view: () => Browse, title: T('The side panel'), text: T('Edit Cell shows the full value of the cell you select. The other tabs draw a chart, log the SQL, list the schema and show the history of your changes.') },
+    { target: ['#status'], view: () => Browse, title: T('The status line'), text: T('The first words tell you whether changes are waiting to be written. After them come the number of tables and a few facts about the database.') },
+    { target: ['#view .tool-list'], view: () => Tools, title: T('Tools and help'), text: T('Tools can review your changes, search every table, check data quality and teach you SQL. Keyboard shortcuts and this tour are in the Database menu.') }
   ],
 
   /** A full-size modal dialog holds the dimming and the card, so the page behind it cannot be clicked, and focus and Escape are handled by the browser. */
@@ -63,7 +65,7 @@ const Welcome = {
     const steps = Welcome.STEPS, start = App.tab, scroll = scrollY;
     let at = 0;
     const title = el('h2', { id: 'tourTitle' }), text = el('p', { id: 'tourText' }), count = el('small', {});
-    const back = button('Back', () => go(at - 1), { title: 'Left arrow' }), next = button('Next', () => go(at + 1), { class: 'primary', title: 'Right arrow or Enter' }), skip = button('Skip tour', () => node.close(), { class: 'plain', title: 'Escape' });
+    const back = button(T('Back'), () => go(at - 1), { title: T('Left arrow') }), next = button(T('Next'), () => go(at + 1), { class: 'primary', title: T('Right arrow or Enter') }), skip = button(T('Skip tour'), () => node.close(), { class: 'plain', title: T('Escape') });
     const hole = el('div', { class: 'tour-hole' });
     const card = el('div', { class: 'tour-card' }, el('div', { class: 'tour-text', 'aria-live': 'polite', 'aria-atomic': 'true' }, count, title, text), el('div', { class: 'row' }, skip, back, next));
     const target = () => steps[at].target.map($).find(n => n?.getClientRects().length);
@@ -86,8 +88,8 @@ const Welcome = {
       at = n;
       const view = steps[at].view?.() || start;
       if (App.tab !== view) App.show(view);
-      count.textContent = `Step ${at + 1} of ${steps.length}`; title.textContent = steps[at].title; text.textContent = steps[at].text;
-      back.disabled = at === 0; skip.hidden = at === steps.length - 1; next.textContent = at === steps.length - 1 ? 'Done' : 'Next';
+      count.textContent = T`Step ${at + 1} of ${steps.length}`; title.textContent = steps[at].title; text.textContent = steps[at].text;
+      back.disabled = at === 0; skip.hidden = at === steps.length - 1; next.textContent = at === steps.length - 1 ? T('Done') : T('Next');
       reveal();
       if (!card.contains(document.activeElement) || document.activeElement.disabled || document.activeElement.hidden) next.focus();
     };

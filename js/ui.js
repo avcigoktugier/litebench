@@ -28,7 +28,7 @@ const check = (label, checked, props = {}) => {
 
 function toast(message, isError = false) {
   if (isError && App.db) { const hint = Analysis.explain(App.db, message); if (hint) message += ' ' + hint; }
-  const node = el('div', { class: isError ? 'toast error' : 'toast' }, message, button('Close', () => node.remove(), { class: 'plain' }));
+  const node = el('div', { class: isError ? 'toast error' : 'toast' }, message, button(T('Close'), () => node.remove(), { class: 'plain' }));
   const box = $('#toasts');
   while (box.children.length > 1) box.firstChild.remove();      // at most two at a time
   box.append(node);
@@ -56,7 +56,7 @@ function dialog(title, body, { ok = 'OK', onOk = () => {}, danger = false, wide 
         catch (x) { error.textContent = [x.message, App.db && Analysis.explain(App.db, x.message)].filter(Boolean).join(' '); }
       }
     }, el('h2', {}, title), el('div', { class: 'dialog-body' }, body), error,
-      el('div', { class: 'dialog-buttons' }, button('Cancel', () => node.close()),
+      el('div', { class: 'dialog-buttons' }, button(T('Cancel'), () => node.close()),
         el('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, ok)));
     const node = el('dialog', { class: wide ? 'wide' : '', onclose: () => { node.remove(); resolve(result); } }, form);
     document.body.append(node);
@@ -90,9 +90,9 @@ function pager(offset, size, total, go) {
   const last = Math.max(0, Math.floor((total - 1) / size) * size);
   const b = (label, name, target, disabled) => button(label, () => go(target), { disabled, 'aria-label': name, title: name });
   return el('div', { class: 'pager' },
-    b('«', 'First page', 0, offset === 0), b('‹', 'Previous page', Math.max(0, offset - size), offset === 0),
-    el('span', {}, total ? `${(offset + 1).toLocaleString('en')}–${Math.min(offset + size, total).toLocaleString('en')} of ${total.toLocaleString('en')}` : '0 rows'),
-    b('›', 'Next page', offset + size, offset + size >= total), b('»', 'Last page', last, offset + size >= total));
+    b('«', T('First page'), 0, offset === 0), b('‹', T('Previous page'), Math.max(0, offset - size), offset === 0),
+    el('span', {}, total ? T`${(offset + 1).toLocaleString('en')}–${Math.min(offset + size, total).toLocaleString('en')} of ${total.toLocaleString('en')}` : T('0 rows')),
+    b('›', T('Next page'), offset + size, offset + size >= total), b('»', T('Last page'), last, offset + size >= total));
 }
 
 /** SQL with colored tokens, as a list of nodes. */
@@ -100,15 +100,15 @@ function pager(offset, size, total, go) {
 class FindBar {
   /** find(regex, backwards), replace(regex, text), replaceAll(regex, text) */
   constructor({ find, replace, replaceAll, close }) {
-    this.text = el('input', { type: 'text', placeholder: 'Find', 'aria-label': 'Find', onkeydown: e => {
+    this.text = el('input', { type: 'text', placeholder: T('Find'), 'aria-label': T('Find'), onkeydown: e => {
       if (e.key === 'Enter' || e.key === 'F3') { e.preventDefault(); this.go(find, e.shiftKey); }
       if (e.key === 'Escape') this.hide(close);
     } });
-    this.other = el('input', { type: 'text', placeholder: 'Replace with', 'aria-label': 'Replace with' });
-    this.case = check('Match case', false); this.whole = check('Whole', false); this.regex = check('Regex', false);
-    this.node = el('div', { class: 'find-bar', hidden: true }, this.text, button('Previous', () => this.go(find, true)), button('Next', () => this.go(find, false)),
-      this.case.node, this.whole.node, this.regex.node, this.other, button('Replace', () => this.go(replace, this.other.value)), button('Replace all', () => this.go(replaceAll, this.other.value)),
-      button('Close', () => this.hide(close), { class: 'plain' }));
+    this.other = el('input', { type: 'text', placeholder: T('Replace with'), 'aria-label': T('Replace with') });
+    this.case = check(T('Match case'), false); this.whole = check(T('Whole'), false); this.regex = check(T('Regex'), false);
+    this.node = el('div', { class: 'find-bar', hidden: true }, this.text, button(T('Previous'), () => this.go(find, true)), button(T('Next'), () => this.go(find, false)),
+      this.case.node, this.whole.node, this.regex.node, this.other, button(T('Replace'), () => this.go(replace, this.other.value)), button(T('Replace all'), () => this.go(replaceAll, this.other.value)),
+      button(T('Close'), () => this.hide(close), { class: 'plain' }));
     this.wholeCell = false;                       // the grid compares whole cells, the editor whole words
   }
   get pattern() {
@@ -133,10 +133,10 @@ function printNode(title, ...nodes) {
   print();
 }
 const plainTable = (columns, rows) => el('table', { class: 'plain-table' }, el('thead', {}, el('tr', {}, columns.map(c => el('th', { scope: 'col' }, c)))),
-  el('tbody', {}, rows.map(r => el('tr', {}, r.map(v => el('td', {}, v instanceof Node ? v : v instanceof Uint8Array ? `BLOB, ${v.length} bytes` : v === undefined ? '' : Database.text(v)))))));
+  el('tbody', {}, rows.map(r => el('tr', {}, r.map(v => el('td', {}, v instanceof Node ? v : v instanceof Uint8Array ? T`BLOB, ${v.length} bytes` : v === undefined ? '' : Database.text(v)))))));
 
-async function copyText(text, message = 'Copied.') {
-  try { await navigator.clipboard.writeText(text); toast(message); } catch { toast('The browser did not allow copying.', true); }
+async function copyText(text, message = T('Copied.')) {
+  try { await navigator.clipboard.writeText(text); toast(message); } catch { toast(T('The browser did not allow copying.'), true); }
 }
 
 const highlight = sql => SqlText.tokenize(sql).map(t => ['space', 'other', 'word'].includes(t.kind) ? t.text : el('span', { class: 'tok-' + t.kind }, t.text));

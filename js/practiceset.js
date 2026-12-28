@@ -1,5 +1,6 @@
 /* practiceset.js - exercise sets written by a teacher: the set file, the second database, the result file.
    PracticeSet is the model and needs no screen, PracticeDesk below is the screen inside Tools, SQL practice. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined') { globalThis.Practice = require('./practice.js'); globalThis.Analysis = require('./analysis.js'); }
 
 const PracticeSet = {
@@ -23,11 +24,11 @@ const PracticeSet = {
   /** true when the statement changes rows, false when it shows them. Everything else is refused, for example ATTACH or DROP. */
   changes(sql) {
     const list = SqlText.splitStatements(sql);
-    if (list.length !== 1) throw new Error(list.length ? 'the solution must be one statement.' : 'the solution is missing.');
+    if (list.length !== 1) throw new Error(list.length ? T('the solution must be one statement.') : T('the solution is missing.'));
     const { keyword } = list[0];
     if (['SELECT', 'VALUES'].includes(keyword)) return false;
     if (['INSERT', 'UPDATE', 'DELETE', 'REPLACE'].includes(keyword)) return true;
-    if (keyword !== 'WITH') throw new Error('the solution must be a SELECT, INSERT, UPDATE or DELETE.');
+    if (keyword !== 'WITH') throw new Error(T('the solution must be a SELECT, INSERT, UPDATE or DELETE.'));
     return PracticeSet.outside(list[0].sql).some((t, i, a) => ['INSERT', 'UPDATE', 'DELETE'].includes(t.word) || (t.word === 'REPLACE' && a[i + 1]?.word === 'INTO'));
   },
   /** The words of a statement that stand outside of all brackets. */
@@ -40,10 +41,10 @@ const PracticeSet = {
 
   /** Opens one database of a set and remembers which rows it has, see state(). */
   open(SQL, bytes, name = 'set.db') {
-    if (bytes.length > PracticeSet.LIMIT.database) throw new Error(`The database is larger than ${PracticeSet.LIMIT.database / 1e6} MB.`);
+    if (bytes.length > PracticeSet.LIMIT.database) throw new Error(T`The database is larger than ${PracticeSet.LIMIT.database / 1e6} MB.`);
     let db;
-    try { db = new Database(SQL, bytes, name); db.muted = true; if (db.value('PRAGMA quick_check(1)') !== 'ok') throw new Error('damaged'); }
-    catch { try { db?.close(); } catch { /* was never open */ } throw new Error('The database in it is damaged.'); }
+    try { db = new Database(SQL, bytes, name); db.muted = true; if (db.value('PRAGMA quick_check(1)') !== 'ok') throw new Error(T('damaged')); }
+    catch { try { db?.close(); } catch { /* was never open */ } throw new Error(T('The database in it is damaged.')); }
     PracticeSet.known.set(db, PracticeSet.tablesOf(db).map(name => {
       const { columns } = db.describe(name), pk = columns.filter(c => c.pk), at = pk.length === 1 && pk[0].type.toUpperCase() === 'INTEGER' ? columns.indexOf(pk[0]) : -1;
       return { name, at, ids: new Set(at < 0 ? [] : db.query(`SELECT ${SqlText.ident(pk[0].name)} FROM ${SqlText.ident(name)}`, [], PracticeSet.quiet).rows.flat()) };
@@ -78,9 +79,9 @@ const PracticeSet = {
       answer: async (d, run) => {
         try {
           const { rows } = await run(statement, d);
-          if (d.pending) throw new Error('it changes rows');
+          if (d.pending) throw new Error(T('it changes rows'));
           return rows;
-        } catch (x) { throw x.stopped ? x : new Error(`The solution stored in this set does not work: ${x.message}`); }
+        } catch (x) { throw x.stopped ? x : new Error(T`The solution stored in this set does not work: ${x.message}`); }
       }
     };
   },
@@ -89,8 +90,8 @@ const PracticeSet = {
   sameTables(a, b) {
     const list = db => new Map(PracticeSet.tablesOf(db).map(t => [t, db.describe(t).columns.map(c => c.name).join(', ')])), B = list(b);
     for (const [t, columns] of list(a)) {
-      if (!B.has(t)) throw new Error(`The second database has no table ${t}.`);
-      if (B.get(t) !== columns) throw new Error(`The table ${t} has other columns in the second database.`);
+      if (!B.has(t)) throw new Error(T`The second database has no table ${t}.`);
+      if (B.get(t) !== columns) throw new Error(T`The table ${t} has other columns in the second database.`);
     }
   },
 
@@ -295,15 +296,15 @@ const PracticeSet = {
     const out = { error: '', warnings: [], tells: null };
     try {
       const r = await Practice.check(databases, PracticeSet.ready(e, databases[0]), e.solution, run);
-      if (!r.ok) { out.error = 'The solution gives another result each time it runs, so no answer can be compared with it.'; return out; }
+      if (!r.ok) { out.error = T('The solution gives another result each time it runs, so no answer can be compared with it.'); return out; }
       const results = databases.map(db => PracticeSet.outcome(db, e));
       if (!e.change) {
-        if (!results[0].rows.length) out.warnings.push('The solution shows no rows.');
-        if (/'now'|CURRENT_(DATE|TIME)/i.test(e.solution)) out.warnings.push('The result depends on the day or time, so it changes later.');
-        if (databases.some((db, i) => PracticeSet.shaky(db, e, results[i].rows))) out.warnings.push(e.ordered ? 'Some rows are equal in the sorting, so their order is open and a right answer could be refused. Sort by one more column.' : 'Which rows are shown is left to chance, so a right answer could be refused. Rows are equal where LIMIT cuts, or the sorting is missing.');
-      } else if (results[0].tables.every(t => !t.touched.length && !t.added.length)) out.warnings.push('The solution changes nothing.');
-      if (results[1]) { out.tells = !!PracticeSet.tells(e, ...results); if (!out.tells) out.warnings.push('The second database gives the same result, so an answer with typed-in values would be accepted.'); }
-    } catch (x) { out.error = x.stopped ? 'The solution takes too long.' : x.message; }
+        if (!results[0].rows.length) out.warnings.push(T('The solution shows no rows.'));
+        if (/'now'|CURRENT_(DATE|TIME)/i.test(e.solution)) out.warnings.push(T('The result depends on the day or time, so it changes later.'));
+        if (databases.some((db, i) => PracticeSet.shaky(db, e, results[i].rows))) out.warnings.push(e.ordered ? T('Some rows are equal in the sorting, so their order is open and a right answer could be refused. Sort by one more column.') : T('Which rows are shown is left to chance, so a right answer could be refused. Rows are equal where LIMIT cuts, or the sorting is missing.'));
+      } else if (results[0].tables.every(t => !t.touched.length && !t.added.length)) out.warnings.push(T('The solution changes nothing.'));
+      if (results[1]) { out.tells = !!PracticeSet.tells(e, ...results); if (!out.tells) out.warnings.push(T('The second database gives the same result, so an answer with typed-in values would be accepted.')); }
+    } catch (x) { out.error = x.stopped ? T('The solution takes too long.') : x.message; }
     return out;
   },
 
@@ -311,29 +312,29 @@ const PracticeSet = {
 
   text(v, name, max, required = true) {
     if (v === undefined || v === null) v = '';
-    if (typeof v !== 'string') throw new Error(`${name} is not text.`);
-    if (required && !v.trim()) throw new Error(`${name} is missing.`);
-    if (v.length > max) throw new Error(`${name} is longer than ${max} characters.`);
+    if (typeof v !== 'string') throw new Error(T`${name} is not text.`);
+    if (required && !v.trim()) throw new Error(T`${name} is missing.`);
+    if (v.length > max) throw new Error(T`${name} is longer than ${max} characters.`);
     return v.trim();
   },
   parseJson(bytes, max, what) {
-    if (bytes.length > max) throw new Error(`The file is larger than ${max / 1e6} MB.`);
+    if (bytes.length > max) throw new Error(T`The file is larger than ${max / 1e6} MB.`);
     let p;
     try { p = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* reported below */ }
-    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error(`This is not ${what}.`);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error(T`This is not ${what}.`);
     return p;
   },
-  version(v, what) { if (v !== 1) throw new Error(v > 1 ? 'This file was made by a newer version of LiteBench.' : `This is not ${what}.`); },
+  version(v, what) { if (v !== 1) throw new Error(v > 1 ? T('This file was made by a newer version of LiteBench.') : T`This is not ${what}.`); },
 
   /** Takes over the known fields of an exercise and nothing else. Used for the form and for files. */
   exercise(x, n) {
-    const { text, LIMIT: L } = PracticeSet, where = `Exercise ${n}: `;
-    if (!x || typeof x !== 'object') throw new Error(where + 'is empty.');
-    const e = { id: x.id, title: text(x.title, where + 'the title', L.title), level: text(x.level, where + 'the level', L.title, false) || 'Exercises', task: text(x.task, where + 'the task', L.text), hint: text(x.hint, where + 'the hint', L.text, false), solution: text(x.solution, where + 'the solution', L.sql), ordered: x.ordered === true, ids: x.ids === true };
-    if (!/^e-[a-z0-9]{4,30}$/.test(e.id)) throw new Error(where + 'the id is not valid.');
+    const { text, LIMIT: L } = PracticeSet, where = T`Exercise ${n}: `;
+    if (!x || typeof x !== 'object') throw new Error(where + T('is empty.'));
+    const e = { id: x.id, title: text(x.title, where + 'the title', L.title), level: text(x.level, where + 'the level', L.title, false) || T('Exercises'), task: text(x.task, where + 'the task', L.text), hint: text(x.hint, where + 'the hint', L.text, false), solution: text(x.solution, where + 'the solution', L.sql), ordered: x.ordered === true, ids: x.ids === true };
+    if (!/^e-[a-z0-9]{4,30}$/.test(e.id)) throw new Error(where + T('the id is not valid.'));
     try { e.change = PracticeSet.changes(e.solution); } catch (error) { throw new Error(where + error.message); }
     if (!e.change) {
-      if (!Array.isArray(x.columns) || !x.columns.length || x.columns.length > L.columns) throw new Error(where + 'the list of columns is missing.');
+      if (!Array.isArray(x.columns) || !x.columns.length || x.columns.length > L.columns) throw new Error(where + T('the list of columns is missing.'));
       e.columns = x.columns.map(c => text(c, where + 'the name of a column', L.title));
     }
     return e;
@@ -341,28 +342,28 @@ const PracticeSet = {
 
   /** set = {id, title, name, solutions, derived, exercises, databases: [bytes, bytes?]} */
   pack(set) {
-    if (!set.exercises.length) throw new Error('Add an exercise first.');
+    if (!set.exercises.length) throw new Error(T('Add an exercise first.'));
     const exercises = set.exercises.map((x, i) => { const { solution, ...e } = PracticeSet.exercise(x, i + 1); return { ...e, solution: PracticeSet.veil(solution) }; });
-    return JSON.stringify({ litebenchSet: 1, id: set.id, title: PracticeSet.text(set.title, 'The title of the set', PracticeSet.LIMIT.title), name: set.name, solutions: !!set.solutions, derived: !!set.derived, exercises, databases: set.databases.map(PracticeSet.toBase64) });
+    return JSON.stringify({ litebenchSet: 1, id: set.id, title: PracticeSet.text(set.title, T('The title of the set'), PracticeSet.LIMIT.title), name: set.name, solutions: !!set.solutions, derived: !!set.derived, exercises, databases: set.databases.map(PracticeSet.toBase64) });
   },
 
   /** Reads a set file. The file may come from anywhere, so everything in it is checked. */
   parse(SQL, bytes) {
     const L = PracticeSet.LIMIT, p = PracticeSet.parseJson(bytes, L.file, 'an exercise set');
     PracticeSet.version(p.litebenchSet, 'an exercise set');
-    if (typeof p.id !== 'string' || !/^s-[a-z0-9]{4,30}$/.test(p.id)) throw new Error('The id of the set is not valid.');
-    if (!Array.isArray(p.exercises) || !p.exercises.length) throw new Error('The set has no exercises.');
-    if (p.exercises.length > L.exercises) throw new Error(`The set has more than ${L.exercises} exercises.`);
-    if (!Array.isArray(p.databases) || !p.databases.length || p.databases.length > 2 || p.databases.some(d => typeof d !== 'string')) throw new Error('The database of the set is missing.');
-    if (p.databases.some(d => d.length > L.database * 4 / 3 + 4)) throw new Error(`A database in the set is larger than ${L.database / 1e6} MB.`);
+    if (typeof p.id !== 'string' || !/^s-[a-z0-9]{4,30}$/.test(p.id)) throw new Error(T('The id of the set is not valid.'));
+    if (!Array.isArray(p.exercises) || !p.exercises.length) throw new Error(T('The set has no exercises.'));
+    if (p.exercises.length > L.exercises) throw new Error(T`The set has more than ${L.exercises} exercises.`);
+    if (!Array.isArray(p.databases) || !p.databases.length || p.databases.length > 2 || p.databases.some(d => typeof d !== 'string')) throw new Error(T('The database of the set is missing.'));
+    if (p.databases.some(d => d.length > L.database * 4 / 3 + 4)) throw new Error(T`A database in the set is larger than ${L.database / 1e6} MB.`);
     const exercises = p.exercises.map((x, i) => {
       let solution;
-      try { solution = PracticeSet.unveil(x.solution); } catch { throw new Error(`Exercise ${i + 1}: the solution cannot be read.`); }
+      try { solution = PracticeSet.unveil(x.solution); } catch { throw new Error(T`Exercise ${i + 1}: the solution cannot be read.`); }
       return PracticeSet.exercise({ ...x, solution }, i + 1);
     });
-    if (new Set(exercises.map(e => e.id)).size !== exercises.length) throw new Error('Two exercises have the same id.');
-    const set = { id: p.id, title: PracticeSet.text(p.title, 'The title of the set', L.title), name: PracticeSet.text(p.name, 'The name of the database', 200, false) || 'set.db', solutions: p.solutions === true, derived: p.derived === true, exercises };
-    try { set.databases = p.databases.map(PracticeSet.fromBase64); } catch { throw new Error('The database in it is damaged.'); }
+    if (new Set(exercises.map(e => e.id)).size !== exercises.length) throw new Error(T('Two exercises have the same id.'));
+    const set = { id: p.id, title: PracticeSet.text(p.title, T('The title of the set'), L.title), name: PracticeSet.text(p.name, T('The name of the database'), 200, false) || 'set.db', solutions: p.solutions === true, derived: p.derived === true, exercises };
+    try { set.databases = p.databases.map(PracticeSet.fromBase64); } catch { throw new Error(T('The database in it is damaged.')); }
     const open = [];
     try { for (const d of set.databases) open.push(PracticeSet.open(SQL, d)); if (open[1]) PracticeSet.sameTables(...open); } finally { open.forEach(db => db.close()); }
     return set;
@@ -386,19 +387,19 @@ const PracticeSet = {
   },
   summary(r) {
     const time = t => t.slice(0, 16).replace('T', ' ') + ' UTC';
-    return [`${r.set.title}: ${r.student.name}`, `${r.exercises.filter(e => e.solved).length} of ${r.exercises.length} solved, ${time(r.saved)}`, '', ...r.exercises.flatMap((e, i) => [`${i + 1}. ${e.title}: ${PracticeSet.cell(e)}${e.first ? `, ${time(e.first)}` : ''}${e.solutionShown ? ', solution shown' : ''}`, ...(e.answer ? [e.answer.replace(/^/gm, '   ')] : [])])].join('\n') + '\n';
+    return [`${r.set.title}: ${r.student.name}`, T`${r.exercises.filter(e => e.solved).length} of ${r.exercises.length} solved, ${time(r.saved)}`, '', ...r.exercises.flatMap((e, i) => [`${i + 1}. ${e.title}: ${PracticeSet.cell(e)}${e.first ? `, ${time(e.first)}` : ''}${e.solutionShown ? T(', solution shown') : ''}`, ...(e.answer ? [e.answer.replace(/^/gm, '   ')] : [])])].join('\n') + '\n';
   },
-  cell: e => !e || (!e.tries && !e.solved) ? 'not tried' : `${e.solved ? 'solved' : 'not solved'}, ${e.tries} ${e.tries === 1 ? 'attempt' : 'attempts'}`,
+  cell: e => !e || (!e.tries && !e.solved) ? T('not tried') : `${e.solved ? T('solved') : T('not solved')}, ${e.tries} ${e.tries === 1 ? T('attempt') : T('attempts')}`,
 
   parseResult(bytes) {
     const { text, LIMIT: L } = PracticeSet, p = PracticeSet.parseJson(bytes, L.result, 'a result file');
     PracticeSet.version(p.litebenchResult, 'a result file');
-    const date = v => { if (typeof v !== 'string' || v.length > 40 || isNaN(Date.parse(v))) throw new Error('A time in the file is not valid.'); return new Date(v).toISOString(); };
-    if (!Array.isArray(p.exercises) || !p.exercises.length || p.exercises.length > L.exercises) throw new Error('The list of exercises is missing.');
-    return { set: { id: text(p.set?.id, 'The id of the set', 40), title: text(p.set?.title, 'The title of the set', L.title) }, student: { id: text(p.student?.id, 'The id of the student', 40, false), name: text(p.student?.name, 'The name of the student', L.title) }, saved: date(p.saved),
+    const date = v => { if (typeof v !== 'string' || v.length > 40 || isNaN(Date.parse(v))) throw new Error(T('A time in the file is not valid.')); return new Date(v).toISOString(); };
+    if (!Array.isArray(p.exercises) || !p.exercises.length || p.exercises.length > L.exercises) throw new Error(T('The list of exercises is missing.'));
+    return { set: { id: text(p.set?.id, T('The id of the set'), 40), title: text(p.set?.title, T('The title of the set'), L.title) }, student: { id: text(p.student?.id, T('The id of the student'), 40, false), name: text(p.student?.name, T('The name of the student'), L.title) }, saved: date(p.saved),
       exercises: p.exercises.map(e => {
-        if (!e || !Number.isInteger(e.tries) || e.tries < 0 || e.tries > 1e6) throw new Error('A number of attempts is not valid.');
-        return { id: text(e.id, 'The id of an exercise', 40), title: text(e.title, 'The title of an exercise', L.title), solved: e.solved === true, tries: e.tries, first: e.first ? date(e.first) : null, answer: text(e.answer, 'An answer', L.sql, false), solutionShown: e.solutionShown === true };
+        if (!e || !Number.isInteger(e.tries) || e.tries < 0 || e.tries > 1e6) throw new Error(T('A number of attempts is not valid.'));
+        return { id: text(e.id, T('The id of an exercise'), 40), title: text(e.title, T('The title of an exercise'), L.title), solved: e.solved === true, tries: e.tries, first: e.first ? date(e.first) : null, answer: text(e.answer, T('An answer'), L.sql, false), solutionShown: e.solutionShown === true };
       }) };
   },
 
@@ -488,13 +489,13 @@ const PracticeDesk = {
       if (old) { set.progress = this.learned(old); this.release(old); this.sets[this.sets.indexOf(old)] = set; } else this.sets.push(set);
       const kept = await this.put(set);
       this.choose(set);
-      toast(`${set.title} was ${old ? 'loaded again, your progress is kept' : 'added'}.${kept ? '' : ' This browser cannot store it, so load it again next time.'}`);
+      toast(T`${set.title} was ${old ? T('loaded again, your progress is kept') : T('added')}.${kept ? '' : T(' This browser cannot store it, so load it again next time.')}`);
     } catch (e) { toast(`${f.name}: ${e.message}`, true); }
   },
   async pick() { const f = await Files.pick('.lbset'); if (f) await this.load(f); },
   async pickResults() { for (const f of await Files.pick('.lbresult', true)) await this.load(f); },
   async remove(set) {
-    if (!await confirmDialog(`Remove ${set.title}?`, 'The set, your answers and your progress in it are deleted from this browser. The file stays where it is.', 'Remove')) return;
+    if (!await confirmDialog(T`Remove ${set.title}?`, T('The set, your answers and your progress in it are deleted from this browser. The file stays where it is.'), T('Remove'))) return;
     this.sets = this.sets.filter(s => s !== set);
     this.store('readwrite', s => s.delete(set.id)).catch(() => {});
     this.choose(null); this.release(set); this.remember('litebench-practice-' + set.id, null);
@@ -503,9 +504,9 @@ const PracticeDesk = {
   /** The row above the exercises. */
   bar() {
     const set = this.active;
-    if (set?.trial) return el('div', { class: 'row notice' }, 'You are trying the set as a student. Nothing is saved.', button('Back to editing', () => { this.release(set); this.active = null; this.show('make'); }));
-    return el('div', { class: 'row' }, el('label', { class: 'inline' }, 'Set ', select([['', 'Built-in library exercises'], ...this.sets.map(s => [s.id, s.title])], set?.id || '', id => { this.choose(this.sets.find(s => s.id === id) || null); $('#practiceSet').focus(); }, { id: 'practiceSet' })),
-      button('Load a set file', () => this.pick()), button('Make a set', () => this.make1()), button('Class results', () => this.show('results')), set ? button('Remove this set', () => this.remove(set), { class: 'plain' }) : null);
+    if (set?.trial) return el('div', { class: 'row notice' }, T('You are trying the set as a student. Nothing is saved.'), button(T('Back to editing'), () => { this.release(set); this.active = null; this.show('make'); }));
+    return el('div', { class: 'row' }, el('label', { class: 'inline' }, T('Set '), select([['', T('Built-in library exercises')], ...this.sets.map(s => [s.id, s.title])], set?.id || '', id => { this.choose(this.sets.find(s => s.id === id) || null); $('#practiceSet').focus(); }, { id: 'practiceSet' })),
+      button(T('Load a set file'), () => this.pick()), button(T('Make a set'), () => this.make1()), button(T('Class results'), () => this.show('results')), set ? button(T('Remove this set'), () => this.remove(set), { class: 'plain' }) : null);
   },
 
   /** Name, result file and summary, below the exercises of a set. */
@@ -515,20 +516,20 @@ const PracticeDesk = {
     try { student = JSON.parse(this.recall('litebench-student')); } catch { /* not entered yet */ }
     student = { id: typeof student?.id === 'string' ? student.id : PracticeSet.newId('p'), name: typeof student?.name === 'string' ? student.name : '' };
     const name = el('input', { type: 'text', id: 'studentName', maxLength: 80, value: student.name, autocomplete: 'name', oninput: () => { student.name = name.value.trim(); this.remember('litebench-student', JSON.stringify(student)); } });
-    const send = action => () => { if (!student.name) { toast('Enter your name first.', true); name.focus(); return; } action(PracticeSet.result(set, this.learned(set), student)); };
-    return el('div', { class: 'hand-in' }, el('h3', {}, 'For your teacher'), el('p', { class: 'hint' }, 'The result lists each exercise with your attempts, the time of the first right answer and that answer.'),
-      el('div', { class: 'row' }, el('label', { class: 'inline' }, 'Your name ', name), button('Save result file', send(r => Files.saveSafely(`${this.fileName(`${set.title} ${student.name}`)}.lbresult`, JSON.stringify(r, null, 1)))), button('Copy summary', send(r => copyText(PracticeSet.summary(r))))));
+    const send = action => () => { if (!student.name) { toast(T('Enter your name first.'), true); name.focus(); return; } action(PracticeSet.result(set, this.learned(set), student)); };
+    return el('div', { class: 'hand-in' }, el('h3', {}, T('For your teacher')), el('p', { class: 'hint' }, T('The result lists each exercise with your attempts, the time of the first right answer and that answer.')),
+      el('div', { class: 'row' }, el('label', { class: 'inline' }, T('Your name '), name), button(T('Save result file'), send(r => Files.saveSafely(`${this.fileName(`${set.title} ${student.name}`)}.lbresult`, JSON.stringify(r, null, 1)))), button(T('Copy summary'), send(r => copyText(PracticeSet.summary(r))))));
   },
   fileName: text => text.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80) || 'practice',
 
   /** Tables of the set with their first rows: the open database is another one, so this is where students see the data. */
   data(set) {
     const [db] = this.databases(set);
-    return el('details', {}, el('summary', {}, 'Tables and rows'), el('div', { class: 'stack set-data' }, PracticeSet.tablesOf(db).map(t => {
+    return el('details', {}, el('summary', {}, T('Tables and rows')), el('div', { class: 'stack set-data' }, PracticeSet.tablesOf(db).map(t => {
       const box = el('div', { class: 'scroll' }), n = Number(db.value(`SELECT count(*) FROM ${SqlText.ident(t)}`));
       return el('details', { ontoggle: e => { if (e.target.open && !box.firstChild) attempt(() => { const r = db.query(`SELECT * FROM ${SqlText.ident(t)} LIMIT 10`, [], { log: false }); box.append(plainTable(r.columns, r.rows)); }); } },
-        el('summary', {}, el('strong', {}, t), `: ${db.describe(t).columns.map(c => c.name).join(', ')}`), el('p', { class: 'hint' }, n > 10 ? `The first 10 of ${n} rows.` : `${n} ${n === 1 ? 'row' : 'rows'}.`), box);
-    }), el('div', { class: 'row' }, button('Open a copy of this database', () => App.replace(() => new Database(App.SQL, set.databases[0], set.name)), { title: 'Takes the place of the database you have open' }))));
+        el('summary', {}, el('strong', {}, t), `: ${db.describe(t).columns.map(c => c.name).join(', ')}`), el('p', { class: 'hint' }, n > 10 ? T`The first 10 of ${n} rows.` : `${n} ${n === 1 ? T('row') : T('rows')}.`), box);
+    }), el('div', { class: 'row' }, button(T('Open a copy of this database'), () => App.replace(() => new Database(App.SQL, set.databases[0], set.name)), { title: T('Takes the place of the database you have open') }))));
   },
 
   /** Runs a SELECT in the second thread, if possible, so that it can be stopped. */
@@ -546,9 +547,9 @@ const PracticeDesk = {
 
   /** A copy of the open database for the draft. */
   snapshot() {
-    if (App.password) throw new Error('An encrypted database is not put into a set, because everybody could read it there.');
+    if (App.password) throw new Error(T('An encrypted database is not put into a set, because everybody could read it there.'));
     const bytes = PracticeSet.clean(App.SQL, App.db.toBytes());
-    if (bytes.length > PracticeSet.LIMIT.database) throw new Error(`The database is larger than ${PracticeSet.LIMIT.database / 1e6} MB.`);
+    if (bytes.length > PracticeSet.LIMIT.database) throw new Error(T`The database is larger than ${PracticeSet.LIMIT.database / 1e6} MB.`);
     return bytes;
   },
   make1() {
@@ -584,17 +585,17 @@ const PracticeDesk = {
   make() {
     const d = this.draft, list = el('ol', { class: 'set-list' }), about = el('p', { role: 'status' });
     const title = el('input', { type: 'text', id: 'setTitle', maxLength: PracticeSet.LIMIT.title, value: d.title, oninput: () => { d.title = title.value; this.put(d); } });
-    const move = (i, by) => { const a = [...d.exercises]; [a[i], a[i + by]] = [a[i + by], a[i]]; if (this.checks) { const c = this.checks; [c[i], c[i + by]] = [c[i + by], c[i]]; } d.exercises = a; this.put(d); if (this.checks) this.draw(); else this.refresh(); [...list.children[i + by].querySelectorAll('button')].find(b => b.textContent === (by < 0 ? 'Up' : 'Down') && !b.disabled)?.focus(); };
+    const move = (i, by) => { const a = [...d.exercises]; [a[i], a[i + by]] = [a[i + by], a[i]]; if (this.checks) { const c = this.checks; [c[i], c[i + by]] = [c[i + by], c[i]]; } d.exercises = a; this.put(d); if (this.checks) this.draw(); else this.refresh(); [...list.children[i + by].querySelectorAll('button')].find(b => b.textContent === (by < 0 ? T('Up') : T('Down')) && !b.disabled)?.focus(); };
     this.draw = () => {
       const c = this.checks;
-      list.replaceChildren(...d.exercises.map((e, i) => { const r = c?.[i], name = `${e.title}`; return el('li', {}, el('div', {}, el('strong', {}, `${i + 1}. ${name}`), el('small', {}, ` ${e.level}${e.change ? ', changes data' : ''}${e.ordered ? ', in this order' : ''}`)),
-        r?.error ? el('p', { class: 'dialog-error' }, r.error) : null, r?.warnings.map(w => el('p', { class: 'notice' }, w)), r && !r.error && !r.warnings.length ? el('p', { class: 'good' }, r.tells ? 'Works on both databases, and typed-in answers fail.' : 'Works.') : null,
-        el('div', { class: 'row' }, button('Edit', () => this.edit(e), { 'aria-label': `Edit ${name}` }), button('Up', () => move(i, -1), { disabled: !i, 'aria-label': `Move ${name} up` }), button('Down', () => move(i, 1), { disabled: i === d.exercises.length - 1, 'aria-label': `Move ${name} down` }),
-          button('Delete', async () => { if (await confirmDialog(`Delete ${name}?`, 'The exercise is removed from the set.', 'Delete')) this.update({ exercises: d.exercises.filter(x => x !== e) }); }, { 'aria-label': `Delete ${name}` }))); }));
-      about.textContent = !d.exercises.length ? (d.mode === 'auto' ? 'The second database is made after the first exercise.' : '') : !c ? 'Checking the exercises …' : d.mode === 'none' ? 'The set has one database, so an answer with typed-in values is accepted.'
-        : !d.second ? 'No second database could be made from these rows. The set works with one, but an answer with typed-in values is accepted.' : `The second database is ready. It catches typed-in answers in ${c.filter(x => x.tells).length} of ${c.length} exercises.`;
+      list.replaceChildren(...d.exercises.map((e, i) => { const r = c?.[i], name = `${e.title}`; return el('li', {}, el('div', {}, el('strong', {}, `${i + 1}. ${name}`), el('small', {}, ` ${e.level}${e.change ? T(', changes data') : ''}${e.ordered ? T(', in this order') : ''}`)),
+        r?.error ? el('p', { class: 'dialog-error' }, r.error) : null, r?.warnings.map(w => el('p', { class: 'notice' }, w)), r && !r.error && !r.warnings.length ? el('p', { class: 'good' }, r.tells ? T('Works on both databases, and typed-in answers fail.') : T('Works.')) : null,
+        el('div', { class: 'row' }, button(T('Edit'), () => this.edit(e), { 'aria-label': T`Edit ${name}` }), button(T('Up'), () => move(i, -1), { disabled: !i, 'aria-label': T`Move ${name} up` }), button(T('Down'), () => move(i, 1), { disabled: i === d.exercises.length - 1, 'aria-label': T`Move ${name} down` }),
+          button(T('Delete'), async () => { if (await confirmDialog(T`Delete ${name}?`, T('The exercise is removed from the set.'), T('Delete'))) this.update({ exercises: d.exercises.filter(x => x !== e) }); }, { 'aria-label': T`Delete ${name}` }))); }));
+      about.textContent = !d.exercises.length ? (d.mode === 'auto' ? T('The second database is made after the first exercise.') : '') : !c ? T('Checking the exercises …') : d.mode === 'none' ? T('The set has one database, so an answer with typed-in values is accepted.')
+        : !d.second ? T('No second database could be made from these rows. The set works with one, but an answer with typed-in values is accepted.') : T`The second database is ready. It catches typed-in answers in ${c.filter(x => x.tells).length} of ${c.length} exercises.`;
     };
-    const mode = select([['auto', 'Make it from this database'], ['file', d.mode === 'file' ? `My own file: ${d.secondName}` : 'My own file …'], ['none', 'Do without']], d.mode, async v => {
+    const mode = select([['auto', T('Make it from this database')], ['file', d.mode === 'file' ? T`My own file: ${d.secondName}` : T('My own file …')], ['none', T('Do without')]], d.mode, async v => {
       if (v !== 'file') { this.update({ mode: v, second: null }); return; }
       const f = await Files.pick(Files.DB);
       mode.value = d.mode;
@@ -607,30 +608,30 @@ const PracticeDesk = {
         Object.assign(d, { mode: 'file', second, secondName: f.name }); this.show('make');
       } catch (e) { toast(e.message, true); }
     }, { id: 'secondMode' });
-    const shown = check('Students may look at the solutions', d.solutions, { onchange: e => { d.solutions = e.target.checked; this.put(d); } });
+    const shown = check(T('Students may look at the solutions'), d.solutions, { onchange: e => { d.solutions = e.target.checked; this.put(d); } });
     const ready = () => {
-      if (!d.exercises.length) throw new Error('Add an exercise first.');
-      if (!this.checks) throw new Error('The exercises are still being checked. Try again in a moment.');
+      if (!d.exercises.length) throw new Error(T('Add an exercise first.'));
+      if (!this.checks) throw new Error(T('The exercises are still being checked. Try again in a moment.'));
       const bad = this.checks.findIndex(c => c.error);
-      if (bad >= 0) throw new Error(`Exercise ${bad + 1} does not work yet.`);
+      if (bad >= 0) throw new Error(T`Exercise ${bad + 1} does not work yet.`);
       return { id: d.set, title: d.title, name: d.name, solutions: d.solutions, derived: d.mode === 'auto', exercises: d.exercises, databases: [d.bytes, d.second].filter(Boolean) };
     };
     this.refresh();
-    return [el('div', { class: 'row' }, button('Back to the exercises', () => this.show()), button('New set', async () => { if (await confirmDialog('Start a new set?', 'The exercises on this page are deleted. A saved set file stays.', 'Start new')) { this.draft = null; this.make1(); if (!this.draft) this.show(); } }), button('Edit a set file', () => this.editFile())),
-      el('p', {}, 'Write your own exercises. Students get one file with the exercises and a copy of the database, and every query with the right result is accepted.'),
-      field('Title of the set', title),
-      el('div', { class: 'row' }, el('span', {}, 'Database: ', el('strong', {}, d.name), `, copied into the set.`), button('Copy the open database again', () => attempt(() => { Object.assign(d, { bytes: this.snapshot(), name: App.db.name, second: d.mode === 'file' ? d.second : null }); toast(`The set now uses ${d.name}.`); this.show('make'); }))),
-      el('h3', {}, 'Exercises'), list, el('div', { class: 'row' }, button('Add exercise', () => this.edit(null), { class: 'primary' }), button('Try as a student', () => attempt(() => this.choose({ ...ready(), id: 'trial', title: d.title || 'Your set', trial: true })))),
-      el('h3', {}, 'Second database'), el('label', { class: 'inline' }, 'Other rows ', mode), about,
-      el('p', { class: 'hint' }, 'Answers are also tried on a second database with other rows. This catches values that were typed in from the screen. Made automatically, it leaves out some rows and moves values between rows, and the keys and rules of the tables still hold. Use your own file, with the same tables, if your data follow a rule that the tables do not state, such as a total that repeats a sum. There you can also add rows that only just fit a condition, or only just do not.'),
-      el('h3', {}, 'File'), shown.node,
-      el('p', { class: 'notice' }, 'The file contains the solutions, because answers are checked without a server. They are not visible at a glance, but a determined student can read them. It also contains the whole database, so leave out rows that students must not see.'),
-      el('div', { class: 'row' }, button('Save set file', () => attempt(() => { const set = ready(); Files.saveSafely(`${this.fileName(set.title)}.lbset`, PracticeSet.pack(set)); }), { class: 'primary' }))];
+    return [el('div', { class: 'row' }, button(T('Back to the exercises'), () => this.show()), button(T('New set'), async () => { if (await confirmDialog(T('Start a new set?'), T('The exercises on this page are deleted. A saved set file stays.'), T('Start new'))) { this.draft = null; this.make1(); if (!this.draft) this.show(); } }), button(T('Edit a set file'), () => this.editFile())),
+      el('p', {}, T('Write your own exercises. Students get one file with the exercises and a copy of the database, and every query with the right result is accepted.')),
+      field(T('Title of the set'), title),
+      el('div', { class: 'row' }, el('span', {}, T('Database: '), el('strong', {}, d.name), T`, copied into the set.`), button(T('Copy the open database again'), () => attempt(() => { Object.assign(d, { bytes: this.snapshot(), name: App.db.name, second: d.mode === 'file' ? d.second : null }); toast(T`The set now uses ${d.name}.`); this.show('make'); }))),
+      el('h3', {}, T('Exercises')), list, el('div', { class: 'row' }, button(T('Add exercise'), () => this.edit(null), { class: 'primary' }), button(T('Try as a student'), () => attempt(() => this.choose({ ...ready(), id: 'trial', title: d.title || T('Your set'), trial: true })))),
+      el('h3', {}, T('Second database')), el('label', { class: 'inline' }, T('Other rows '), mode), about,
+      el('p', { class: 'hint' }, T('Answers are also tried on a second database with other rows. This catches values that were typed in from the screen. Made automatically, it leaves out some rows and moves values between rows, and the keys and rules of the tables still hold. Use your own file, with the same tables, if your data follow a rule that the tables do not state, such as a total that repeats a sum. There you can also add rows that only just fit a condition, or only just do not.')),
+      el('h3', {}, T('File')), shown.node,
+      el('p', { class: 'notice' }, T('The file contains the solutions, because answers are checked without a server. They are not visible at a glance, but a determined student can read them. It also contains the whole database, so leave out rows that students must not see.')),
+      el('div', { class: 'row' }, button(T('Save set file'), () => attempt(() => { const set = ready(); Files.saveSafely(`${this.fileName(set.title)}.lbset`, PracticeSet.pack(set)); }), { class: 'primary' }))];
   },
 
   async editFile() {
     const f = await Files.pick('.lbset');
-    if (!f || (this.draft.exercises.length && !await confirmDialog('Replace the exercises on this page?', 'The set in the file takes their place.', 'Replace'))) return;
+    if (!f || (this.draft.exercises.length && !await confirmDialog(T('Replace the exercises on this page?'), T('The set in the file takes their place.'), T('Replace')))) return;
     attempt(() => {
       const s = PracticeSet.parse(App.SQL, f.bytes), [bytes, second = null] = s.databases;
       this.draft = { id: 'draft', set: s.id, title: s.title, name: s.name, bytes, second, mode: !second ? 'none' : s.derived ? 'auto' : 'file', secondName: 'from the set file', solutions: s.solutions, exercises: s.exercises };
@@ -644,13 +645,13 @@ const PracticeDesk = {
     const input = (id, value) => el('input', { type: 'text', id, maxLength: PracticeSet.LIMIT.title, value }), area = (id, value, rows, props = {}) => el('textarea', { id, rows, value, maxLength: PracticeSet.LIMIT.text, ...props });
     const title = input('exTitle', x.title), level = input('exLevel', x.level), task = area('exTask', x.task, 2), hint = area('exHint', x.hint, 2);
     const solution = area('exSolution', x.solution, 5, { class: 'mono', spellcheck: false, autocapitalize: 'off', maxLength: PracticeSet.LIMIT.sql, oninput: () => { clearTimeout(timer); timer = setTimeout(preview, 400); } });
-    const ordered = check('Rows must be in this order', !!x.ordered, { id: 'exOrdered' }), ids = check('The number (id) of a new row must be the same too', !!x.ids, { id: 'exIds' });
+    const ordered = check(T('Rows must be in this order'), !!x.ordered, { id: 'exOrdered' }), ids = check(T('The number (id) of a new row must be the same too'), !!x.ids, { id: 'exIds' });
     const names = el('div', { class: 'fields' }), result = el('div', { class: 'stack', role: 'status' });
     let timer = 0, turn = 0, running = null, shown = [], labels = [...x.columns || []], change = false;
     const columnNames = () => [...names.querySelectorAll('input')].map(i => i.value.trim());
     const look = async mine => {
       const sql = solution.value.trim();
-      if (!sql) { result.replaceChildren(el('p', { class: 'hint' }, 'The result of the solution appears here.')); names.replaceChildren(); shown = []; return; }
+      if (!sql) { result.replaceChildren(el('p', { class: 'hint' }, T('The result of the solution appears here.'))); names.replaceChildren(); shown = []; return; }
       try {
         change = PracticeSet.changes(sql);
         const r = change ? PracticeSet.outcome(db, { solution: sql, change }) : await this.run(SqlText.splitStatements(sql)[0], db, 'preview');
@@ -659,18 +660,18 @@ const PracticeDesk = {
         if (change) {
           const rows = r.tables.filter(t => t.touched.length || t.added.length).map(t => [t.name, String(t.touched.length - t.removed), String(t.added.length), String(t.removed)]);
           names.replaceChildren(); shown = [];
-          result.replaceChildren(el('h3', {}, 'What the solution changes'), rows.length ? plainTable(['Table', 'Changed', 'Added', 'Removed'], rows) : el('p', {}, 'Nothing.'), el('p', { class: 'hint' }, 'Afterwards all rows of all tables are compared, in any order. The number that SQLite gives to a new row may differ.'));
+          result.replaceChildren(el('h3', {}, T('What the solution changes')), rows.length ? plainTable([T('Table'), T('Changed'), T('Added'), T('Removed')], rows) : el('p', {}, T('Nothing.')), el('p', { class: 'hint' }, T('Afterwards all rows of all tables are compared, in any order. The number that SQLite gives to a new row may differ.')));
           return;
         }
         if (r.columns.join('\n') !== shown.join('\n')) {             // keep the names that were typed for columns that are still there
           const typed = columnNames(), before = shown;
-          names.replaceChildren(...r.columns.map((c, i) => { const at = before.indexOf(c); return field(`Column ${i + 1}`, input(`exColumn${i}`, (at >= 0 ? typed[at] : !before.length ? labels[i] : '') || c.slice(0, PracticeSet.LIMIT.title))); }));
+          names.replaceChildren(...r.columns.map((c, i) => { const at = before.indexOf(c); return field(T`Column ${i + 1}`, input(`exColumn${i}`, (at >= 0 ? typed[at] : !before.length ? labels[i] : '') || c.slice(0, PracticeSet.LIMIT.title))); }));
           shown = r.columns;
         }
-        result.replaceChildren(...[el('h3', {}, `Expected result, ${r.rows.length} ${r.rows.length === 1 ? 'row' : 'rows'}`), el('div', { class: 'scroll' }, plainTable(r.columns, r.rows.slice(0, 10))), r.rows.length > 10 ? el('p', { class: 'hint' }, `${r.rows.length - 10} more rows.`) : null].filter(Boolean));
+        result.replaceChildren(...[el('h3', {}, T`Expected result, ${r.rows.length} ${r.rows.length === 1 ? T('row') : T('rows')}`), el('div', { class: 'scroll' }, plainTable(r.columns, r.rows.slice(0, 10))), r.rows.length > 10 ? el('p', { class: 'hint' }, T`${r.rows.length - 10} more rows.`) : null].filter(Boolean));
       } catch (error) {
         if (mine !== turn) return;
-        result.replaceChildren(el('p', { class: 'dialog-error' }, error.stopped ? 'The solution takes too long.' : [error.message.replace(/^t/, 'T'), Analysis.explain(db, error.message)].filter(Boolean).join('. ').replace('..', '.')));
+        result.replaceChildren(el('p', { class: 'dialog-error' }, error.stopped ? T('The solution takes too long.') : [error.message.replace(/^t/, 'T'), Analysis.explain(db, error.message)].filter(Boolean).join('. ').replace('..', '.')));
       }
     };
     const halt = () => { if (running && Runner.busy && this.runs === 'preview') Runner.stop(); };
@@ -678,9 +679,9 @@ const PracticeDesk = {
     preview();
     const levels = [...new Set(d.exercises.map(o => o.level))];
     level.setAttribute('list', 'exLevels');
-    const body = [el('div', { class: 'fields' }, field('Title', title), field('Level', level, 'Exercises with the same level stand together.')), el('datalist', { id: 'exLevels' }, levels.map(l => el('option', { value: l }))),
-      field('Task', task), field('Solution', solution, 'One SELECT, INSERT, UPDATE or DELETE that is right.'), result, ordered.node, ids.node, el('div', { class: 'stack' }, names), field('Hint (optional)', hint)];
-    const done = await dialog(e ? `Edit ${e.title}` : 'New exercise', body, { ok: 'Save exercise', wide: true, onOk: async () => {
+    const body = [el('div', { class: 'fields' }, field(T('Title'), title), field(T('Level'), level, T('Exercises with the same level stand together.'))), el('datalist', { id: 'exLevels' }, levels.map(l => el('option', { value: l }))),
+      field(T('Task'), task), field(T('Solution'), solution, T('One SELECT, INSERT, UPDATE or DELETE that is right.')), result, ordered.node, ids.node, el('div', { class: 'stack' }, names), field(T('Hint (optional)'), hint)];
+    const done = await dialog(e ? T`Edit ${e.title}` : T('New exercise'), body, { ok: T('Save exercise'), wide: true, onOk: async () => {
       await preview();
       const next = PracticeSet.exercise({ id: e && e.solution === solution.value.trim() ? e.id : PracticeSet.newId('e'), title: title.value, level: level.value, task: task.value, solution: solution.value, hint: hint.value, ordered: ordered.input.checked && !change, ids: ids.input.checked && change, columns: shown.length ? columnNames() : ['?'] }, e ? d.exercises.indexOf(e) + 1 : d.exercises.length + 1);
       const { error } = await PracticeSet.examine([db], next, this.run);
@@ -698,14 +699,14 @@ const PracticeDesk = {
     const groups = new Map(this.reports.map(r => [r.set.id, r.set.title]));
     if (!groups.has(this.group)) this.group = [...groups.keys()][0];
     const mine = this.reports.filter(r => r.set.id === this.group), { exercises, students } = PracticeSet.table(mine);
-    const look = (s, e, i) => dialog(`${s.result.student.name}, ${exercises[i].title}`, [el('p', {}, `${PracticeSet.cell(e)}${e.first ? `, first right answer on ${new Date(e.first).toLocaleString('en-GB')}` : ''}.`.replace(/^./, c => c.toUpperCase())), e.solutionShown ? el('p', {}, 'The solution was shown.') : null, e.answer ? sqlBlock(e.answer) : null].filter(Boolean), { ok: 'Done' });
-    return [el('div', { class: 'row' }, button('Back to the exercises', () => this.show())), el('p', {}, 'Load the result files of your students to see them in one table.'),
-      el('p', { class: 'notice' }, 'Students save these files themselves and can edit them. Read them as a report by the student, not as proof.'),
-      el('div', { class: 'row' }, button('Load result files', () => this.pickResults(), { class: 'primary' }), button('Export as CSV', () => Files.saveSafely(`${this.fileName(groups.get(this.group))}-results.csv`, '\uFEFF' + PracticeSet.csv(mine)), { disabled: !mine.length }), button('Clear the table', () => { this.reports = []; this.show('results'); }, { disabled: !mine.length }),
-        groups.size > 1 ? el('label', { class: 'inline' }, 'Set ', select([...groups], this.group, v => { this.group = v; this.show('results'); }, { id: 'resultSet' })) : null),
-      ...(mine.length ? [el('h3', {}, groups.get(this.group)), el('div', { class: 'scroll results' }, plainTable(['Student', 'Solved', ...exercises.map((e, i) => `${i + 1}. ${e.title}`)], students.map(s => [s.result.student.name, `${s.solved} of ${exercises.length}`,
+    const look = (s, e, i) => dialog(`${s.result.student.name}, ${exercises[i].title}`, [el('p', {}, `${PracticeSet.cell(e)}${e.first ? T`, first right answer on ${new Date(e.first).toLocaleString('en-GB')}` : ''}.`.replace(/^./, c => c.toUpperCase())), e.solutionShown ? el('p', {}, T('The solution was shown.')) : null, e.answer ? sqlBlock(e.answer) : null].filter(Boolean), { ok: T('Done') });
+    return [el('div', { class: 'row' }, button(T('Back to the exercises'), () => this.show())), el('p', {}, T('Load the result files of your students to see them in one table.')),
+      el('p', { class: 'notice' }, T('Students save these files themselves and can edit them. Read them as a report by the student, not as proof.')),
+      el('div', { class: 'row' }, button(T('Load result files'), () => this.pickResults(), { class: 'primary' }), button(T('Export as CSV'), () => Files.saveSafely(`${this.fileName(groups.get(this.group))}-results.csv`, '\uFEFF' + PracticeSet.csv(mine)), { disabled: !mine.length }), button(T('Clear the table'), () => { this.reports = []; this.show('results'); }, { disabled: !mine.length }),
+        groups.size > 1 ? el('label', { class: 'inline' }, T('Set '), select([...groups], this.group, v => { this.group = v; this.show('results'); }, { id: 'resultSet' })) : null),
+      ...(mine.length ? [el('h3', {}, groups.get(this.group)), el('div', { class: 'scroll results' }, plainTable([T('Student'), T('Solved'), ...exercises.map((e, i) => `${i + 1}. ${e.title}`)], students.map(s => [s.result.student.name, `${s.solved} of ${exercises.length}`,
         ...s.cells.map((e, i) => e && (e.tries || e.solved) ? button(`${e.solved ? '✓' : '✗'} ${e.tries}`, () => look(s, e, i), { class: e.solved ? 'solved' : 'unsolved', 'aria-label': `${s.result.student.name}, ${exercises[i].title}: ${PracticeSet.cell(e)}` }) : '–')]))),
-        el('p', { class: 'hint' }, '✓ solved, ✗ not solved, with the number of attempts up to the first right answer. A second file of the same student replaces an older one. The table is gone when the page is closed.')] : [])];
+        el('p', { class: 'hint' }, T('✓ solved, ✗ not solved, with the number of attempts up to the first right answer. A second file of the same student replaces an older one. The table is gone when the page is closed.'))] : [])];
   }
 };
 if (typeof module !== 'undefined') module.exports = PracticeSet; else PracticeDesk.start();

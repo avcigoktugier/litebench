@@ -1,5 +1,6 @@
 /* database.js - the model. Everything the program does to a database goes through this class.
    It knows nothing about the screen, so the tests can run it in Node. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined') { globalThis.SqlText = require('./sqltext.js'); globalThis.Csv = require('./csv.js'); globalThis.Ddl = require('./ddl.js'); }
 
 class Database {
@@ -81,8 +82,8 @@ class Database {
    * Runs fn as one unit: either all of its changes are kept (as pending) or none.
    * Every unit keeps its own savepoint, which is what makes Undo possible.
    */
-  change(fn, label = 'Change') {
-    if (this.readOnly) throw new Error('This database was opened read-only.');
+  change(fn, label = T('Change')) {
+    if (this.readOnly) throw new Error(T('This database was opened read-only.'));
     const result = this.step(fn, label);
     this.undone = [];
     return result;
@@ -159,7 +160,7 @@ class Database {
 
   /** The database file as bytes. Only committed data can be exported. */
   toBytes() {
-    if (this.pending) throw new Error('Write or revert the pending changes first.');
+    if (this.pending) throw new Error(T('Write or revert the pending changes first.'));
     return this.baseline ??= this.db.export();
   }
 
@@ -172,12 +173,12 @@ class Database {
   /** Runs one statement typed by the user (see SqlText.splitStatements). */
   execute({ sql, keyword }, limit = 50000) {
     if (['BEGIN', 'COMMIT', 'END', 'ROLLBACK', 'SAVEPOINT', 'RELEASE'].includes(keyword)) {
-      throw new Error(`${keyword} is not needed here: changes stay pending until you press Write Changes or Revert Changes.`);
+      throw new Error(T`${keyword} is not needed here: changes stay pending until you press Write Changes or Revert Changes.`);
     }
-    if (['ATTACH', 'DETACH'].includes(keyword)) throw new Error('Use Attach Database in the Database menu: the browser cannot open a file by its name.');
-    if (/^PRAGMA\s+(\w+\.)?(query_only|writable_schema)\b/i.test(sql)) throw new Error('LiteBench uses this PRAGMA itself.');
+    if (['ATTACH', 'DETACH'].includes(keyword)) throw new Error(T('Use Attach Database in the Database menu: the browser cannot open a file by its name.'));
+    if (/^PRAGMA\s+(\w+\.)?(query_only|writable_schema)\b/i.test(sql)) throw new Error(T('LiteBench uses this PRAGMA itself.'));
     const outside = keyword === 'VACUUM';
-    if (outside && this.pending) throw new Error(`${keyword} cannot run while changes are pending. Write or revert them first.`);
+    if (outside && this.pending) throw new Error(T`${keyword} cannot run while changes are pending. Write or revert them first.`);
 
     const direct = outside || keyword === 'PRAGMA';      // several PRAGMAs do nothing inside a transaction
     const before = this.fingerprint();
@@ -343,12 +344,12 @@ class Database {
   updateCell(info, key, column, value) {
     this.change(() => {
       this.query(`UPDATE ${Database.table(info.name)} SET ${SqlText.ident(column)} = ? WHERE ${Database.whereKey(info)}`, [value, ...key]);
-      if (info.kind !== 'view' && this.db.getRowsModified() !== 1) throw new Error('This row no longer exists. Refresh the table.');
-    }, `Edit ${column} in ${Database.label(info.name)}`);
+      if (info.kind !== 'view' && this.db.getRowsModified() !== 1) throw new Error(T('This row no longer exists. Refresh the table.'));
+    }, T`Edit ${column} in ${Database.label(info.name)}`);
   }
 
   /** Several cells as one action: [{key, column, value}] */
-  updateCells(info, cells, label = `Edit ${cells.length} cells in ${Database.label(info.name)}`) {
+  updateCells(info, cells, label = T`Edit ${cells.length} cells in ${Database.label(info.name)}`) {
     this.change(() => {
       for (const c of cells) this.query(`UPDATE ${Database.table(info.name)} SET ${SqlText.ident(c.column)} = ? WHERE ${Database.whereKey(info)}`, [c.value, ...c.key]);
     }, label);
@@ -360,13 +361,13 @@ class Database {
     const sql = names.length
       ? `INSERT INTO ${Database.table(info.name)} (${names.map(SqlText.ident).join(', ')}) VALUES (${names.map(() => '?').join(', ')})`
       : `INSERT INTO ${Database.table(info.name)} DEFAULT VALUES`;
-    this.change(() => this.query(sql, Object.values(values)), `New record in ${Database.label(info.name)}`);
+    this.change(() => this.query(sql, Object.values(values)), T`New record in ${Database.label(info.name)}`);
   }
 
   deleteRows(info, keys) {
     this.change(() => {
       for (const key of keys) this.query(`DELETE FROM ${Database.table(info.name)} WHERE ${Database.whereKey(info)}`, key);
-    }, `Delete ${keys.length} from ${Database.label(info.name)}`);
+    }, T`Delete ${keys.length} from ${Database.label(info.name)}`);
   }
 
   // ---------------------------------------------------------------- Database Structure
@@ -384,7 +385,7 @@ class Database {
 
   /** Replaces the definition of an index, view or trigger. */
   redefine({ type, name }, sql) {
-    this.change(() => { this.query(`DROP ${type.toUpperCase()} ${Database.table(name)}`); this.query(sql); }, `Edit ${type} ${Database.label(name)}`);
+    this.change(() => { this.query(`DROP ${type.toUpperCase()} ${Database.table(name)}`); this.query(sql); }, T`Edit ${type} ${Database.label(name)}`);
   }
 
   /**
@@ -403,7 +404,7 @@ class Database {
       const oldSql = this.value("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [table]), old = Ddl.parse(oldSql);
       if (Ddl.build(table, old.fields, old) !== sql) this.rebuild(table, oldSql, sql, fields.filter(f => f.original).map(f => f.name));
       if (def.name !== table) run(`ALTER TABLE ${id(table)} RENAME TO ${id(def.name)}`);
-    }, `Modify table ${table}`);
+    }, T`Modify table ${table}`);
   }
 
   rebuild(table, oldSql, newSql, kept) {
@@ -429,9 +430,9 @@ class Database {
       if (copied.length) run(`INSERT INTO ${id(table)} (${list}) SELECT ${list} FROM ${temp}`);
       run(`DROP TABLE ${temp}`);
       for (const [type, name, sql] of helpers) {
-        try { run(sql); } catch (e) { throw new Error(`The ${type} ${name} does not fit the new table: ${e.message}`); }
+        try { run(sql); } catch (e) { throw new Error(T`The ${type} ${name} does not fit the new table: ${e.message}`); }
       }
-      if (this.value('PRAGMA foreign_keys') && broken() > before) throw new Error('Existing rows break the new foreign key.');
+      if (this.value('PRAGMA foreign_keys') && broken() > before) throw new Error(T('Existing rows break the new foreign key.'));
     } finally {
       this.db.run('PRAGMA writable_schema = OFF');
       this.db.run('PRAGMA defer_foreign_keys = OFF');
@@ -442,14 +443,14 @@ class Database {
 
   /** Makes a second database file usable in the same SQL. Its content lives in its own sql.js database. */
   attach(schema, name, bytes) {
-    if (this.pending) throw new Error('Write or revert the pending changes first.');
-    if (!/^[A-Za-z_]\w*$/.test(schema) || ['main', 'temp'].includes(schema.toLowerCase()) || this.attached.some(a => a.schema === schema)) throw new Error('Choose another short name, made of letters and digits.');
+    if (this.pending) throw new Error(T('Write or revert the pending changes first.'));
+    if (!/^[A-Za-z_]\w*$/.test(schema) || ['main', 'temp'].includes(schema.toLowerCase()) || this.attached.some(a => a.schema === schema)) throw new Error(T('Choose another short name, made of letters and digits.'));
     const source = new Database(this.SQL, bytes, name);
     this.query(`ATTACH DATABASE '${source.db.filename}' AS ${SqlText.ident(schema)}`);
     this.attached.push({ schema, name, source, unsaved: false });
   }
   detach(schema) {
-    if (this.pending) throw new Error('Write or revert the pending changes first.');
+    if (this.pending) throw new Error(T('Write or revert the pending changes first.'));
     this.query(`DETACH DATABASE ${SqlText.ident(schema)}`);
     this.attached.find(a => a.schema === schema).source.close();
     this.attached = this.attached.filter(a => a.schema !== schema);
@@ -480,12 +481,12 @@ class Database {
   /**
    * The database as an SQL script.
    * only: names of the tables to include, schema / data: which half to write, multi: rows per INSERT,
-   * names: write column names, ifNotExists, rowids: also keep rowids that no column shows
+   * names: write column names, ifNotExists, drop: write DROP before CREATE, rowids: also keep rowids that no column shows
    */
-  dump({ only = null, schema = true, data = true, multi = 1, names = true, ifNotExists = false, rowids = false } = {}) {
+  dump({ only = null, schema = true, data = true, multi = 1, names = true, ifNotExists = false, drop = false, rowids = false } = {}) {
     const id = SqlText.ident, all = this.objects().filter(o => o.sql && o.kind !== 'shadow' && (!only || only.includes(o.type === 'table' || o.type === 'view' ? o.name : o.table)));
     const out = ['BEGIN TRANSACTION;'];
-    const create = o => (ifNotExists ? o.sql.replace(/^(CREATE\s+(?:UNIQUE\s+|VIRTUAL\s+)?\w+\s+)(?!IF\s)/i, '$1IF NOT EXISTS ') : o.sql) + ';';
+    const create = o => (drop ? `DROP ${o.type.toUpperCase()} IF EXISTS ${id(o.name)};\n` : '') + (ifNotExists ? o.sql.replace(/^(CREATE\s+(?:UNIQUE\s+|VIRTUAL\s+)?\w+\s+)(?!IF\s)/i, '$1IF NOT EXISTS ') : o.sql) + ';';
     const tables = all.filter(o => o.type === 'table' && o.name !== 'sqlite_sequence');
     if (schema) for (const t of tables) out.push(create(t));   // all tables first: rows may refer to other tables
     if (data) for (const t of tables) {
@@ -518,11 +519,11 @@ class Database {
       this.withDeferredKeys(() => {
         for (const s of list) {
           try { this.query(s.sql, [], { log: false }); }
-          catch (e) { throw new Error(`Line ${s.line}: ${e.message}`); }
+          catch (e) { throw new Error(T`Line ${s.line}: ${e.message}`); }
         }
       });
       this.addLog('app', `-- imported ${list.length} SQL statements`);
-    }, `Import ${list.length} SQL statements`);
+    }, T`Import ${list.length} SQL statements`);
     return list.length;
   }
 
@@ -533,7 +534,7 @@ class Database {
     this.db.run('PRAGMA defer_foreign_keys = ON');
     try {
       fn();
-      if (this.value('PRAGMA foreign_keys') && broken() > before) throw new Error('The imported rows break a foreign key.');
+      if (this.value('PRAGMA foreign_keys') && broken() > before) throw new Error(T('The imported rows break a foreign key.'));
     } finally { this.db.run('PRAGMA defer_foreign_keys = OFF'); }
   }
 
@@ -557,16 +558,16 @@ class Database {
       const every = columns.map((_, i) => i);
       try {
         rows.forEach((r, n) => {
-          if (r.length > columns.length) throw new Error(`Row ${n + 1} has ${r.length} fields, but the table has ${columns.length} columns.`);
+          if (r.length > columns.length) throw new Error(T`Row ${n + 1} has ${r.length} fields, but the table has ${columns.length} columns.`);
           const empty = i => r[i] === undefined || r[i] === '';
-          if (failOnMissing && every.some(i => empty(i) && defaults[i]?.notnull)) throw new Error(`Row ${n + 1}: a required value is missing.`);
+          if (failOnMissing && every.some(i => empty(i) && defaults[i]?.notnull)) throw new Error(T`Row ${n + 1}: a required value is missing.`);
           const used = emptyAs === 'default' ? every.filter(i => !empty(i) || defaults[i]?.dflt == null) : every;
           try { prepared(used).run(used.map(i => r[i] === undefined || (r[i] === '' && emptyAs !== 'text') ? null : r[i])); }
-          catch (e) { throw new Error(`Row ${n + 1}: ${e.message}`); }
+          catch (e) { throw new Error(T`Row ${n + 1}: ${e.message}`); }
         });
       } finally { cache.forEach(st => st.free()); }
       return Number(this.value('SELECT total_changes()')) - before;
-    }, `Import ${rows.length} rows into ${table}`);
+    }, T`Import ${rows.length} rows into ${table}`);
   }
 
   static toJson(columns, rows, pretty = true) {
@@ -580,7 +581,7 @@ class Database {
   pragma(name) { return this.value(`PRAGMA ${name}`); }
 
   setPragma(name, value) {
-    if (this.pending) throw new Error('Write or revert the pending changes first.');
+    if (this.pending) throw new Error(T('Write or revert the pending changes first.'));
     this.query(`PRAGMA ${name} = ${value}`);
     if (['auto_vacuum', 'page_size'].includes(name)) this.query('VACUUM');      // only takes effect when the file is rebuilt
     if (['auto_vacuum', 'page_size', 'user_version', 'application_id', 'journal_mode'].includes(name)) { this.unsaved = true; this.baseline = null; }

@@ -47,6 +47,14 @@ main.started.then(async win => {
     const refusedWrite = await js(`try { await window.desktop.write(${JSON.stringify(other)}, new Uint8Array([1])); return 'written'; } catch (e) { return e.message; }`);
     ok('nor written', /not chosen/.test(refusedWrite) && fs.statSync(other).size > 1000, refusedWrite);
 
+    // The other program is played by this test: it changes the file that it is given.
+    const { shell } = require('electron');
+    let opened = '';
+    shell.openPath = async f => { opened = f; fs.writeFileSync(f, 'başka programdan'); return ''; };
+    ok('a value opens in another program, and its change comes back', await js("const f = await window.desktop.openCell('value.txt', new TextEncoder().encode('eski')); return new TextDecoder().decode(await window.desktop.readCell(f));") === 'başka programdan' && opened.endsWith('value.txt'), opened);
+    const program = await js("try { await window.desktop.openCell('value.exe', new Uint8Array([77, 90])); return 'opened'; } catch (e) { return e.message; }");
+    ok('a value that could be a program is not opened', /cannot be opened/.test(program), program);
+
     ok('the file is in the list of recent files, and can be opened from there',
       await js("const r = await Recent.store('readonly', s => s.getAll()); const h = r.find(x => x.name === 'kütüphane.db')?.handle; return !!h && (await h.getFile()).size > 1000;"));
 

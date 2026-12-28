@@ -1,4 +1,5 @@
 /* sqltext.js - helpers that work on SQL as text. No database, no DOM. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 const SqlText = (() => {
   const KEYWORDS = new Set(`ABORT ACTION ADD AFTER ALL ALTER ALWAYS ANALYZE AND AS ASC ATTACH AUTOINCREMENT
     BEFORE BEGIN BETWEEN BY CASCADE CASE CAST CHECK COLLATE COLUMN COMMIT CONFLICT CONSTRAINT CREATE CROSS
@@ -88,7 +89,7 @@ const SqlText = (() => {
 
   function fromHex(text) {
     const clean = text.replace(/\s+/g, '');
-    if (!/^([0-9a-f]{2})*$/i.test(clean)) throw new Error('Not valid hexadecimal: use pairs of 0-9 and A-F.');
+    if (!/^([0-9a-f]{2})*$/i.test(clean)) throw new Error(T('Not valid hexadecimal: use pairs of 0-9 and A-F.'));
     return Uint8Array.from(clean.match(/../g) || [], h => parseInt(h, 16));
   }
 

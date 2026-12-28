@@ -30,7 +30,7 @@ const Runner = {
     };`,
 
   async run(sql, db, limit) {
-    if (Runner.busy) throw new Error('Another query is still running. Stop it first.');
+    if (Runner.busy) throw new Error(T('Another query is still running. Stop it first.'));
     Runner.busy = true;
     try { return await Runner.send(sql, db, limit); } finally { Runner.busy = false; }
   },
@@ -45,7 +45,7 @@ const Runner = {
     return new Promise((resolve, reject) => {
       Runner.reject = reject;
       Runner.worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve({ ...data, affected: 0, changed: false });
-      Runner.worker.onerror = e => { Runner.worker = null; reject(Object.assign(new Error(e.message || 'The second thread could not start.'), { noWorker: true })); };
+      Runner.worker.onerror = e => { Runner.worker = null; reject(Object.assign(new Error(e.message || T('The second thread could not start.')), { noWorker: true })); };
       Runner.worker.postMessage({ sql, limit, functions: db.functions, bytes: Runner.sent === bytes ? null : bytes });
       Runner.sent = bytes;
     });
@@ -54,6 +54,6 @@ const Runner = {
   stop() {
     Runner.worker?.terminate();
     Runner.worker = null;
-    Runner.reject?.(Object.assign(new Error('Stopped.'), { stopped: true }));
+    Runner.reject?.(Object.assign(new Error(T('Stopped.')), { stopped: true }));
   }
 };

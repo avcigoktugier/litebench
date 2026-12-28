@@ -1,5 +1,6 @@
 /* templates.js - what "New database" offers: an empty file, or a well-designed schema to start from.
    The first part is data and knows nothing about the screen, so the tests can build every template in Node. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined') { globalThis.Database = require('./database.js'); globalThis.Analysis = require('./analysis.js'); }
 
 const Templates = {
@@ -12,9 +13,9 @@ const Templates = {
    * No AUTOINCREMENT: it adds a table of SQLite's own, and is only needed when the id of a deleted row must never come back.
    */
   LIST: [
-    { id: 'school', name: 'School', file: 'school.db',
-      about: 'Teachers, courses, students and their grades.',
-      shows: 'Students take many courses and courses have many students, so a table of its own, enrolments, connects them.',
+    { id: 'school', name: T('School'), file: 'school.db',
+      about: T('Teachers, courses, students and their grades.'),
+      shows: T('Students take many courses and courses have many students, so a table of its own, enrolments, connects them.'),
       schema: `
 CREATE TABLE teachers (
 	id INTEGER PRIMARY KEY,
@@ -98,9 +99,9 @@ INSERT INTO grades (enrolment_id, exam, points) VALUES
 (10, 'final', 49), (11, 'midterm', 70), (11, 'final', 66), (12, 'midterm', 100), (12, 'final', 97), (14, 'midterm', 81),
 (14, 'final', 76), (15, 'midterm', 59), (16, 'midterm', 73), (16, 'final', 80);` },
 
-    { id: 'shop', name: 'Shop', file: 'shop.db',
-      about: 'Customers, products and orders with several lines.',
-      shows: 'An order line keeps the price of the day, so old orders stay right when a price changes. A trigger writes down every price change.',
+    { id: 'shop', name: T('Shop'), file: 'shop.db',
+      about: T('Customers, products and orders with several lines.'),
+      shows: T('An order line keeps the price of the day, so old orders stay right when a price changes. A trigger writes down every price change.'),
       schema: `
 CREATE TABLE customers (
 	id INTEGER PRIMARY KEY,
@@ -190,9 +191,9 @@ INSERT INTO price_changes (product_id, old_price_cents, new_price_cents, changed
 (5, 29500, 32000, '2026-02-20 09:15:00'),
 (1, 16500, 18500, '2026-03-02 08:40:00');` },
 
-    { id: 'blog', name: 'Blog', file: 'blog.db',
-      about: 'Authors and posts, with comments and tags.',
-      shows: 'A comment can answer another comment, so comments refer to their own table. post_tags gives a post any number of tags.',
+    { id: 'blog', name: T('Blog'), file: 'blog.db',
+      about: T('Authors and posts, with comments and tags.'),
+      shows: T('A comment can answer another comment, so comments refer to their own table. post_tags gives a post any number of tags.'),
       schema: `
 CREATE TABLE authors (
 	id INTEGER PRIMARY KEY,
@@ -267,9 +268,9 @@ INSERT INTO comments (id, post_id, answers_id, writer, body, written_at) VALUES
 INSERT INTO tags (id, name) VALUES (1, 'travel'), (2, 'food'), (3, 'sql'), (4, 'learning'), (5, 'istanbul');
 INSERT INTO post_tags (post_id, tag_id) VALUES (1, 1), (2, 3), (2, 4), (3, 1), (3, 2), (4, 1), (4, 5), (5, 3), (5, 4);` },
 
-    { id: 'budget', name: 'Personal budget', file: 'budget.db',
-      about: 'Accounts, categories, and what comes in and goes out.',
-      shows: 'Money is stored as whole cents, never as REAL. Balances are not stored at all: a view adds them up, so they cannot be wrong.',
+    { id: 'budget', name: T('Personal budget'), file: 'budget.db',
+      about: T('Accounts, categories, and what comes in and goes out.'),
+      shows: T('Money is stored as whole cents, never as REAL. Balances are not stored at all: a view adds them up, so they cannot be wrong.'),
       schema: `
 CREATE TABLE accounts (
 	id INTEGER PRIMARY KEY,
@@ -338,9 +339,9 @@ INSERT INTO transactions (id, account_id, category_id, happened_on, amount_cents
 (18, 2, 2, '2026-03-21', 150000, 'Mathematics, Doğukan'),
 (19, 3, 4, '2026-03-23', 208035, NULL);` },
 
-    { id: 'inventory', name: 'Inventory', file: 'inventory.db',
-      about: 'What an office or a workshop has, where it is, and who supplies it.',
-      shows: 'Every delivery and every use is one movement, and a view adds them up to the stock. A trigger refuses to take out more than there is.',
+    { id: 'inventory', name: T('Inventory'), file: 'inventory.db',
+      about: T('What an office or a workshop has, where it is, and who supplies it.'),
+      shows: T('Every delivery and every use is one movement, and a view adds them up to the stock. A trigger refuses to take out more than there is.'),
       schema: `
 CREATE TABLE suppliers (
 	id INTEGER PRIMARY KEY,
@@ -416,9 +417,9 @@ INSERT INTO movements (id, item_id, location_id, quantity, reason, moved_on) VAL
 (15, 6, 3, -1, 'correction', '2026-03-02'),
 (16, 1, 1, -3, 'use', '2026-03-05');` },
 
-    { id: 'club', name: 'Club', file: 'club.db',
-      about: 'Members, events with a limited number of places, and yearly fees.',
-      shows: 'One member registers once for an event, and pays one fee a year: the keys see to that. A trigger refuses a registration when the event is full.',
+    { id: 'club', name: T('Club'), file: 'club.db',
+      about: T('Members, events with a limited number of places, and yearly fees.'),
+      shows: T('One member registers once for an event, and pays one fee a year: the keys see to that. A trigger refuses a registration when the event is full.'),
       schema: `
 CREATE TABLE members (
 	id INTEGER PRIMARY KEY,
@@ -520,14 +521,14 @@ INSERT INTO fees (id, member_id, year, amount_cents, paid_on) VALUES
   /** Asks what the new database starts with. The empty one is chosen at first, so Enter or one click is enough for it. */
   async dialog() {
     let chosen = null;
-    const rows = check('Add example rows', true, { id: 'exampleRows' });
+    const rows = check(T('Add example rows'), true, { id: 'exampleRows' });
     const detail = el('div', { class: 'template-detail', id: 'templateDetail' });
     const choose = (t, card) => {
       chosen = t;
       if (!t) { detail.remove(); return; }
       const { tables, links } = this.outline(App.SQL, t);
-      detail.replaceChildren(el('p', {}, t.shows), el('p', {}, el('b', {}, 'Tables: '), tables.join(', ')),
-        el('div', {}, el('b', {}, 'Relations'), el('ul', {}, links.map(l => el('li', {}, el('code', {}, `${l.table} → ${l.to}`), ' ', el('small', {}, this.rule(l)))))), rows.node);
+      detail.replaceChildren(el('p', {}, t.shows), el('p', {}, el('b', {}, T('Tables: ')), tables.join(', ')),
+        el('div', {}, el('b', {}, T('Relations')), el('ul', {}, links.map(l => el('li', {}, el('code', {}, `${l.table} → ${l.to}`), ' ', el('small', {}, this.rule(l)))))), rows.node);
       card.append(detail);
       list.querySelectorAll('[type=radio]').forEach(r => r.setAttribute('aria-describedby', `${r.id}-about${r.checked ? ' templateDetail' : ''}`));   // read aloud too
       card.scrollIntoView({ block: 'nearest' });
@@ -539,13 +540,13 @@ INSERT INTO fees (id, member_id, year, amount_cents, paid_on) VALUES
         el('span', {}, el('b', { id: id + '-name' }, name), el('small', { id: id + '-about' }, about))));
       return card;
     };
-    const list = el('fieldset', { class: 'templates' }, el('legend', {}, 'Start with'),
-      option(null, 'Empty database', 'No tables yet. You create them yourself.'), this.LIST.map(t => option(t, t.name, t.about)));
-    if (!await dialog('New database', list, { ok: 'Create' })) return;
+    const list = el('fieldset', { class: 'templates' }, el('legend', {}, T('Start with')),
+      option(null, T('Empty database'), T('No tables yet. You create them yourself.')), this.LIST.map(t => option(t, t.name, t.about)));
+    if (!await dialog(T('New database'), list, { ok: T('Create') })) return;
     const t = chosen;
     if (!await App.replace(() => t ? this.make(App.SQL, t, rows.input.checked) : new Database(App.SQL))) return;
     App.show(t ? Diagram : Structure);                // a template is best understood from its picture
-    if (t) toast(`${t.file} is ready. Database, Save As keeps it as a file.`);
+    if (t) toast(T`${t.file} is ready. Database, Save As keeps it as a file.`);
   }
 };
 if (typeof module !== 'undefined') module.exports = Templates;

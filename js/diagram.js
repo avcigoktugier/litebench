@@ -1,16 +1,16 @@
 /* diagram.js - the Diagram tab: tables and their foreign keys as a drawing. Dragging from one column to another creates a foreign key. */
 const Diagram = {
-  title: 'Diagram',
+  title: T('Diagram'),
   places: {},                   // {table: [x, y]}, set when the user moves a table
   zoom: 1, WIDTH: 210, ROW: 22, HEAD: 30,
 
   build() {
     this.canvas = el('div', { class: 'diagram' });
     this.node = el('div', { class: 'diagram-view' },
-      el('div', { class: 'tools', role: 'toolbar', 'aria-label': 'Diagram' },
-        button('Zoom in', () => this.scale(1.2)), button('Zoom out', () => this.scale(1 / 1.2)), button('Arrange', () => { this.places = {}; this.show(); }),
-        button('Save as SVG', () => Dock.savePicture(this.svg, 'diagram', 'svg')), button('Save as PNG', () => Dock.savePicture(this.svg, 'diagram', 'png')), button('Print', () => printNode(App.db.name, this.svg.cloneNode(true)))),
-      this.canvas, el('div', { class: 'foot' }, el('span', { class: 'hint' }, 'Move tables by their title, double-click opens them. Drag from a column to a column of another table to create a foreign key.')));
+      el('div', { class: 'tools', role: 'toolbar', 'aria-label': T('Diagram') },
+        button(T('Zoom in'), () => this.scale(1.2)), button(T('Zoom out'), () => this.scale(1 / 1.2)), button(T('Arrange'), () => { this.places = {}; this.show(); }),
+        button(T('Save as SVG'), () => Dock.savePicture(this.svg, 'diagram', 'svg')), button(T('Save as PNG'), () => Dock.savePicture(this.svg, 'diagram', 'png')), button(T('Print'), () => printNode(App.db.name, this.svg.cloneNode(true)))),
+      this.canvas, el('div', { class: 'foot' }, el('span', { class: 'hint' }, T('Move tables by their title, double-click opens them. Drag from a column to a column of another table to create a foreign key.'))));
   },
   scale(f) { this.zoom = Math.min(2.5, Math.max(0.3, this.zoom * f)); this.draw(); },
   show() { this.tables = Analysis.model(App.db); this.draw(); },
@@ -46,10 +46,10 @@ const Diagram = {
   height(t) { return this.HEAD + t.columns.length * this.ROW + 6; },
 
   draw() {
-    if (!this.tables.length) { this.canvas.replaceChildren(el('p', { class: 'empty' }, 'There is no table yet.')); return; }
+    if (!this.tables.length) { this.canvas.replaceChildren(el('p', { class: 'empty' }, T('There is no table yet.'))); return; }
     const s = Dock.svg, auto = this.arrange(), at = t => this.places[t.name] || auto[t.name];
     const W = Math.max(...this.tables.map(t => at(t)[0])) + this.WIDTH + 60, H = Math.max(...this.tables.map(t => at(t)[1] + this.height(t))) + 40;
-    const svg = this.svg = s('svg', { width: W * this.zoom, height: H * this.zoom, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tables and foreign keys' });
+    const svg = this.svg = s('svg', { width: W * this.zoom, height: H * this.zoom, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': T('Tables and foreign keys') });
     const lines = s('g', {}), short = (text, n) => text.length > n ? text.slice(0, n - 1) + '…' : text;
     const row = (t, column) => at(t)[1] + this.HEAD + (Math.max(0, t.columns.findIndex(c => c.name === column)) + 0.5) * this.ROW + 2;
     const connect = () => {
@@ -60,7 +60,7 @@ const Diagram = {
         const [x1, x2] = [at(t)[0], at(p)[0]], y1 = row(t, l.from), y2 = row(p, l.to), right = x1 > x2 + this.WIDTH, left = x2 > x1 + this.WIDTH;
         const a = right ? x1 : x1 + this.WIDTH, b = right ? x2 + this.WIDTH : left ? x2 : x2 + this.WIDTH, bend = right ? -45 : 45, end = right ? 45 : left ? -45 : 45;
         const path = s('path', { d: `M${a},${y1}C${a + bend},${y1} ${b + end},${y2} ${b},${y2}`, class: 'relation' });
-        path.append(s('title', {}, `${t.name}.${l.from} refers to ${p.name}.${l.to}, on delete ${l.onDelete.toLowerCase()}`));
+        path.append(s('title', {}, T`${t.name}.${l.from} refers to ${p.name}.${l.to}, on delete ${l.onDelete.toLowerCase()}`));
         lines.append(path, s('circle', { cx: a, cy: y1, r: 3.5, class: 'relation-end' }), s('path', { d: `M${b},${y2}l${right || !left ? 9 : -9},-5v10z`, class: 'relation-end' }));
       }
     };
@@ -101,10 +101,10 @@ const Diagram = {
       line.remove();
       const hit = document.elementFromPoint(m.clientX, m.clientY)?.closest('.er-row'), to = hit?.dataset.column, table = hit?.closest('.er-table').dataset.table;
       if (!hit || (table === t.name && to === c.name)) return;
-      const action = select([['', 'Refuse to delete it'], ['ON DELETE CASCADE', 'Delete the referring rows too'], ['ON DELETE SET NULL', 'Set the reference to NULL']], '', null, { id: 'onDelete' });
-      const done = await dialog('Create foreign key', [el('p', {}, `${t.name}.${c.name} will refer to ${table}.${to}.`), field('When the referred row is deleted', action)], { ok: 'Create', onOk: () => {
+      const action = select([['', T('Refuse to delete it')], ['ON DELETE CASCADE', T('Delete the referring rows too')], ['ON DELETE SET NULL', T('Set the reference to NULL')]], '', null, { id: 'onDelete' });
+      const done = await dialog(T('Create foreign key'), [el('p', {}, T`${t.name}.${c.name} will refer to ${table}.${to}.`), field(T('When the referred row is deleted'), action)], { ok: T('Create'), onOk: () => {
         const target = this.tables.find(q => q.name === table), column = target.columns.find(q => q.name === to);
-        if (!(column.pk && target.columns.filter(q => q.pk).length === 1) && !App.db.query(`SELECT 1 FROM pragma_index_list(?) l WHERE l."unique" AND (SELECT group_concat(name) FROM pragma_index_info(l.name)) = ?`, [table, to], { log: false }).rows.length) throw new Error(`${table}.${to} must be a primary key or unique.`);
+        if (!(column.pk && target.columns.filter(q => q.pk).length === 1) && !App.db.query(`SELECT 1 FROM pragma_index_list(?) l WHERE l."unique" AND (SELECT group_concat(name) FROM pragma_index_info(l.name)) = ?`, [table, to], { log: false }).rows.length) throw new Error(T`${table}.${to} must be a primary key or unique.`);
         const def = Ddl.parse(t.sql);
         def.fields.forEach(f => { f.original = f.name; });
         def.fields.find(f => f.name === c.name).fk = { table, column: to, rest: action.value };

@@ -314,6 +314,60 @@ c.execute('CREATE TABLE t(a)');c.executemany('INSERT INTO t VALUES (?)',[('x'*i,
   }
 });
 
+test('SQLCipher: settings of the user work both ways with the real SQLCipher', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-')), py = code => execFileSync('python3', ['-c', code], { cwd: dir, encoding: 'utf8' }).trim();
+  try { py('import sqlcipher3'); } catch { console.log('        (skipped: pip install sqlcipher3-binary)'); return; }
+  const key = `x'${'0123456789abcdef'.repeat(6)}'`, name = h => h.replace('-', '');
+  for (const [password, o] of [
+    ['gizli', { pageSize: 8192, iterations: 12345, macHash: 'SHA-256', hash: 'SHA-1', header: 0 }],
+    ['gizli', { pageSize: 1024, iterations: 1000, macHash: 'SHA-1', hash: 'SHA-256', header: 0 }],
+    [key, { pageSize: 4096, iterations: 256000, macHash: 'SHA-512', hash: 'SHA-512', header: 32 }],
+    [key, { pageSize: 4096, iterations: 256000, macHash: 'SHA-512', hash: 'SHA-512', header: 96 }]]) {
+    const options = { version: 'custom', ...o }, open = file => `import sqlcipher3 as s
+c=s.connect('${file}');c.execute('''PRAGMA key="${password}"''')
+c.execute('PRAGMA cipher_page_size=${o.pageSize}');c.execute('PRAGMA kdf_iter=${o.iterations}');c.execute('PRAGMA cipher_hmac_algorithm=HMAC_${name(o.macHash)}');c.execute('PRAGMA cipher_kdf_algorithm=PBKDF2_HMAC_${name(o.hash)}');c.execute('PRAGMA cipher_plaintext_header_size=${o.header}')
+`;
+    const v = Cipher.settings(options), db = empty(); db.importSql(Sample.sql); db.commit();
+    const ours = await Cipher.encrypt(db.withReserve(v.reserve, v.pageSize).toBytes(), password, options);
+    assert.equal(Cipher.isPlain(ours), false);
+    fs.writeFileSync(path.join(dir, 'ours.db'), ours);
+    assert.equal(py(open('ours.db') + "print(c.execute('PRAGMA integrity_check').fetchone()[0], c.execute('SELECT count(*) FROM loans').fetchone()[0], c.execute('PRAGMA cipher_integrity_check').fetchall())"), 'ok 420 []', JSON.stringify(o));
+    py(open('theirs.db') + "c.execute('CREATE TABLE t(a)');c.executemany('INSERT INTO t VALUES (?)',[('x'*i,) for i in range(300)]);c.commit()");
+    const { bytes, options: found } = await Cipher.decrypt(new Uint8Array(fs.readFileSync(path.join(dir, 'theirs.db'))), password, options), back = new Database(SQL, bytes);
+    assert.equal(back.value('SELECT sum(length(a)) FROM t'), 44850n); assert.equal(back.value('PRAGMA integrity_check'), 'ok');
+    assert.equal(new Database(SQL, (await Cipher.decrypt(await Cipher.encrypt(back.toBytes(), password, found), password, found)).bytes).value('SELECT count(*) FROM t'), 300n);
+    await assert.rejects(Cipher.decrypt(ours, password), /Wrong password|plaintext header/);
+    fs.rmSync(path.join(dir, 'theirs.db'));
+  }
+  assert.throws(() => Cipher.settings({ version: 'custom', pageSize: 4096, iterations: 10, hash: 'SHA-512', header: 20 }), /plaintext header/);
+  assert.throws(() => Cipher.settings({ version: 'custom', pageSize: 5000, iterations: 10, hash: 'SHA-512' }), /page size/);
+  await assert.rejects(Cipher.encrypt(new Uint8Array(4096).fill(80), 'gizli', { version: 'custom', pageSize: 4096, iterations: 10, hash: 'SHA-512', header: 32 }), /salt/);
+  const old = empty(); old.importSql('CREATE TABLE t(a); INSERT INTO t VALUES (7);'); old.commit();
+  const two = await Cipher.decrypt(await Cipher.encrypt(old.withReserve(48, 1024).toBytes(), 'abc', { version: 2 }), 'abc');
+  assert.equal(two.options.version, 2); assert.equal(new Database(SQL, two.bytes).value('SELECT a FROM t'), 7n);
+});
+
+test('an SQL export can replace the tables that exist already', () => {
+  const db = empty(); db.importSql('CREATE TABLE a(x); INSERT INTO a VALUES (1); CREATE VIEW v AS SELECT * FROM a;'); db.commit();
+  const script = db.dump({ drop: true });
+  db.importSql('DELETE FROM a; INSERT INTO a VALUES (5), (6);'); db.importSql(script);
+  assert.equal(db.value('SELECT group_concat(x) FROM v'), '1');
+});
+
+test('Turkish: every text of the program is translated, with the same values in it', () => {
+  const Lang = require('../js/i18n.js'), Turkish = require('../js/tr.js'), dir = path.join(__dirname, '..', 'js');
+  for (const file of fs.readdirSync(dir).filter(f => !['tr.js', 'i18n.js'].includes(f))) {
+    for (const [, text] of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\bT\('((?:[^'\\]|\\.)*)'\)/g)) assert.ok(new Function(`return '${text}'`)() in Turkish, `${file}: ${text}`);
+  }
+  const holes = s => [...new Set(s.match(/\{\d\}/g))].sort().join();
+  for (const [en, tr] of Object.entries(Turkish)) if (!/pending \{1\}|that \{2\} not/.test(en)) assert.equal(holes(tr), holes(en), en);
+  try {
+    Lang.use('tr', Turkish);
+    assert.equal(T('Open'), 'Aç'); assert.equal(T`Delete ${'a'} from ${'b'}`, 'b tablosundan a sil'); assert.equal(T('not in the list'), 'not in the list'); assert.equal(T`${'$1'} rows`, '$1 satır');
+  } finally { Lang.use('en', null); }
+  assert.equal(T`Delete ${'a'} from ${'b'}`, 'Delete a from b');
+});
+
 test('regular expressions in filters and SQL, conditional format rules', () => {
   const db = people();
   assert.equal(db.browse('p', { filters: { name: '/^[AE]/' } }).total, 2);

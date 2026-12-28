@@ -1,5 +1,6 @@
 /* form.js - one record as a form: a field for every column, with pickers for foreign keys, dates and yes/no values.
    The first half needs no screen, so the tests can run it in Node. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined' && !globalThis.Database) globalThis.Database = require('./database.js');
 const RecordForm = {
   quiet: { log: false },
@@ -41,9 +42,9 @@ const RecordForm = {
   /** What is wrong with a number that was typed, or ''. */
   numberProblem(text) {
     const t = text.trim();
-    if (/^[+-]?\d+$/.test(t)) return BigInt.asIntN(64, BigInt(t.replace('+', ''))) === BigInt(t.replace('+', '')) ? '' : 'This whole number has more than 64 bits, so SQLite would lose digits.';
+    if (/^[+-]?\d+$/.test(t)) return BigInt.asIntN(64, BigInt(t.replace('+', ''))) === BigInt(t.replace('+', '')) ? '' : T('This whole number has more than 64 bits, so SQLite would lose digits.');
     if (/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) return '';
-    return /^[+-]?\d+,\d+$/.test(t) ? 'Write decimals with a point, like 1.5.' : 'This is not a number.';
+    return /^[+-]?\d+,\d+$/.test(t) ? T('Write decimals with a point, like 1.5.') : T('This is not a number.');
   },
   /** Typed digits stay text: SQLite turns them into a number itself and keeps all 64 bits. */
   numberValue: (column, text) => !RecordForm.keepsType(column) ? text.trim() : /^\s*[+-]?\d+\s*$/.test(text) ? BigInt(text.trim().replace('+', '')) : Number(text),
@@ -72,7 +73,7 @@ const RecordForm = {
       const wanted = ((schema === 'main' ? '' : schema + Database.SEP) + g[0][1]).toLowerCase(), parent = names.find(n => n.toLowerCase() === wanted);
       const columns = parent ? db.describe(parent).columns : [], pk = columns.filter(c => c.pk);
       const key = g[0][3] ? columns.find(c => c.name.toLowerCase() === g[0][3].toLowerCase()) : pk.length === 1 ? pk[0] : null;
-      const plain = g.length > 1 ? `with ${g.map(r => r[2]).join(' and ')}, refers to ${g[0][1]}` : `refers to ${g[0][1]}`;
+      const plain = g.length > 1 ? T`with ${g.map(r => r[2]).join(T(' and '))}, refers to ${g[0][1]}` : T`refers to ${g[0][1]}`;
       for (const [, , from] of g) {
         if (out[from]?.table) continue;                         // a column may have two keys: the first that works is used
         out[from] = g.length === 1 && key ? { table: parent, column: key.name, labels: RecordForm.labelColumns(columns, key.name, read(Database.split(parent)[1]).map(r => r[2])) } : { text: plain };
@@ -112,7 +113,7 @@ const RecordForm = {
       const f = def.fields.find(x => x.name.toLowerCase() === c.name.toLowerCase()), sets = [...new Set(unique.filter(u => u[1] === c.name).map(u => u[0]))].map(n => unique.filter(u => u[0] === n).map(u => u[1]));
       const out = { ...c, link: links[c.name], auto: !info.key[0]?.startsWith('"') && !isView && pk.length === 1 && !!c.pk && c.type.toUpperCase() === 'INTEGER',
         rules: [f?.check, f?.extra.match(/CHECK\s*\(([\s\S]*)\)/i)?.[1], ...checks.filter(x => uses(x, c.name))].filter(Boolean),
-        unique: sets.some(s => s.length === 1) ? 'unique' : sets.length ? `unique together with ${sets[0].filter(n => n !== c.name).join(', ')}` : '' };
+        unique: sets.some(s => s.length === 1) ? T('unique') : sets.length ? T`unique together with ${sets[0].filter(n => n !== c.name).join(', ')}` : '' };
       const numbers = samples.every(v => typeof v === 'bigint' || typeof v === 'number');
       out.date = RecordForm.dateColumn(c, samples);
       out.bool = RecordForm.boolColumn(out, samples);
@@ -123,8 +124,8 @@ const RecordForm = {
   },
   /** The small line under a field. */
   hint(c, isNew) {
-    return [c.type.toLowerCase(), c.pk && 'primary key', c.auto ? isNew && 'given automatically' : c.generated ? 'calculated' : c.notnull && c.dflt === null && 'required', c.dflt !== null && `default: ${c.dflt}`, c.unique, ...c.rules.map(r => `rule: ${r}`),
-      c.link && (c.link.text || `refers to ${Database.label(c.link.table)}`), c.date && c.type.toUpperCase() !== 'DATE' && !c.generated && `stored as ${c.date}`].filter(Boolean).join(', ');
+    return [c.type.toLowerCase(), c.pk && T('primary key'), c.auto ? isNew && T('given automatically') : c.generated ? T('calculated') : c.notnull && c.dflt === null && T('required'), c.dflt !== null && T`default: ${c.dflt}`, c.unique, ...c.rules.map(r => T`rule: ${r}`),
+      c.link && (c.link.text || T`refers to ${Database.label(c.link.table)}`), c.date && c.type.toUpperCase() !== 'DATE' && !c.generated && T`stored as ${c.date}`].filter(Boolean).join(', ');
   },
   /** Which control shows this value. A value that does not suit its column falls back to plain text, so nothing is lost. */
   kind(c, v) {
@@ -150,8 +151,8 @@ const RecordForm = {
     const sql = RecordForm.sql(info, key, changes, v => { params.push(v); return '?'; });
     db.change(() => {
       db.query(sql, params);
-      if (info.kind !== 'view' && db.db.getRowsModified() !== 1) throw new Error('This row no longer exists. Refresh the table.');
-    }, `Edit ${names.length === 1 ? names[0] : 'record'} in ${Database.label(info.name)}`);
+      if (info.kind !== 'view' && db.db.getRowsModified() !== 1) throw new Error(T('This row no longer exists. Refresh the table.'));
+    }, T`Edit ${names.length === 1 ? names[0] : T('record')} in ${Database.label(info.name)}`);
   },
   /** How the row is addressed after the change: the key itself may have been edited. */
   keyAfter(info, key, changes) {
@@ -166,7 +167,7 @@ const RecordForm = {
   edit() {
     if (!Browse.page) return;
     const r = Browse.grid.selectedRows()[0];
-    if (r === undefined) { toast('Select a row first.'); return; }
+    if (r === undefined) { toast(T('Select a row first.')); return; }
     this.at = Browse.offset + r;
     this.open(false, Browse.grid.columns[Browse.grid.cell?.[1] ?? -1]?.name);
   },
@@ -180,14 +181,14 @@ const RecordForm = {
     this.body = el('div', { class: 'record' });
     this.preview = el('div');
     this.error = el('p', { class: 'dialog-error', role: 'alert' });
-    const why = App.db.readOnly ? 'This database was opened read-only.' : info.kind === 'view' ? 'Views are read-only. See View, Unlock view editing.' : 'SQLite gives this table no key for its rows, so they cannot be edited here.';
+    const why = App.db.readOnly ? T('This database was opened read-only.') : info.kind === 'view' ? T('Views are read-only. See View, Unlock view editing.') : T('SQLite gives this table no key for its rows, so they cannot be edited here.');
     const form = el('form', { noValidate: true, onsubmit: e => { e.preventDefault(); if (this.locked || this.save()) this.node.close(); } },
-      el('div', { class: 'record-title' }, el('h2', {}, `${isNew ? 'New record' : this.locked ? 'Record' : 'Edit record'} in ${Database.label(info.name)}`), this.place),
-      el('p', { class: 'hint' }, this.locked ? why : isNew ? 'Fields left empty get their default value or NULL. NULL means that there is no value.' : 'NULL means that there is no value.'),
-      this.body, this.locked ? null : el('details', { open: !!this.showSql, ontoggle: e => { this.showSql = e.target.open; this.drawSql(); } }, el('summary', {}, 'Show the SQL'), this.preview),
+      el('div', { class: 'record-title' }, el('h2', {}, T`${isNew ? T('New record') : this.locked ? T('Record') : T('Edit record')} in ${Database.label(info.name)}`), this.place),
+      el('p', { class: 'hint' }, this.locked ? why : isNew ? T('Fields left empty get their default value or NULL. NULL means that there is no value.') : T('NULL means that there is no value.')),
+      this.body, this.locked ? null : el('details', { open: !!this.showSql, ontoggle: e => { this.showSql = e.target.open; this.drawSql(); } }, el('summary', {}, T('Show the SQL')), this.preview),
       el('div', { class: 'record-foot' }, this.error, el('div', { class: 'dialog-buttons' },
-        isNew ? button('Insert and add another', () => { if (this.save()) { this.draw(); this.place.textContent = ++this.added === 1 ? '1 record added.' : `${this.added} records added.`; } }) : [this.back = button('Previous', () => this.move(-1)), this.next = button('Next', () => this.move(1))],
-        el('span', { class: 'space' }), this.locked ? null : button('Cancel', () => this.node.close()), el('button', { type: 'submit', class: 'primary' }, this.locked ? 'Done' : isNew ? 'Insert' : 'Save'))));
+        isNew ? button(T('Insert and add another'), () => { if (this.save()) { this.draw(); this.place.textContent = ++this.added === 1 ? T('1 record added.') : T`${this.added} records added.`; } }) : [this.back = button(T('Previous'), () => this.move(-1)), this.next = button(T('Next'), () => this.move(1))],
+        el('span', { class: 'space' }), this.locked ? null : button(T('Cancel'), () => this.node.close()), el('button', { type: 'submit', class: 'primary' }, this.locked ? T('Done') : isNew ? T('Insert') : T('Save')))));
     const escape = async () => { if (await this.leave()) this.node.close(); };
     this.node = el('dialog', { class: 'record-dialog', oncancel: e => { e.preventDefault(); escape(); }, onclose: () => { this.node.remove(); (this.after || Browse.grid.table).focus({ preventScroll: true }); },
       onkeydown: e => {
@@ -212,7 +213,7 @@ const RecordForm = {
     this.fields.forEach(f => { if (this.isNew && f.kind === 'bool' && f.c.notnull && f.c.dflt === null) f.value = 0n; f.first = f.value; f.show(f.value); this.refresh(f); });
     this.error.textContent = '';
     if (!this.isNew) {
-      this.place.textContent = `Row ${(this.at + 1).toLocaleString('en')} of ${page.total.toLocaleString('en')}`;
+      this.place.textContent = T`Row ${(this.at + 1).toLocaleString('en')} of ${page.total.toLocaleString('en')}`;
       this.back.disabled = this.at === 0; this.next.disabled = this.at + 1 >= page.total;
     }
     this.node.scrollTop = 0;
@@ -228,8 +229,8 @@ const RecordForm = {
     if (f.input) { f.input.id = f.id; f.input.setAttribute('aria-describedby', describe); }
     if (f.locked && f.input) { if (f.kind === 'bool') f.input.disabled = true; else f.input.readOnly = true; }
     const toggle = (label, value, title) => button(label, () => { this.set(f, this.same(f.value, value) ? (this.same(f.old, value) ? undefined : f.old) : value); f.show(f.value); }, { class: 'mini', title });
-    f.empty = !f.locked && ['text', 'long'].includes(f.kind) ? toggle('Empty text', '', `Store a text without letters in ${c.name}`) : null;
-    f.none = !f.locked && !c.notnull && !c.auto ? toggle('NULL', null, `Store no value in ${c.name}`) : null;
+    f.empty = !f.locked && ['text', 'long'].includes(f.kind) ? toggle(T('Empty text'), '', T`Store a text without letters in ${c.name}`) : null;
+    f.none = !f.locked && !c.notnull && !c.auto ? toggle('NULL', null, T`Store no value in ${c.name}`) : null;
     const blob = f.kind === 'blob';
     return f.node = el('div', { class: 'field' + (f.kind === 'long' ? ' long' : ''), ...(blob && { role: 'group', 'aria-labelledby': f.id + '-name' }) },
       el('div', { class: 'field-head' }, el(blob ? 'span' : 'label', { id: f.id + '-name', ...(!blob && { for: f.id }) }, c.name), f.empty, f.none), node, f.message, el('small', { id: f.id + '-hint' }, hint));
@@ -246,7 +247,7 @@ const RecordForm = {
   refresh(f) {
     const { c, value } = f;
     f.none?.setAttribute('aria-pressed', String(value === null)); f.empty?.setAttribute('aria-pressed', String(value === ''));
-    if (f.input && 'placeholder' in f.input) f.input.placeholder = value === null ? 'NULL' : value === '' ? 'empty text' : value !== undefined ? '' : c.dflt !== null ? `default: ${c.dflt}` : c.auto ? 'automatic' : c.notnull ? 'required' : 'NULL';
+    if (f.input && 'placeholder' in f.input) f.input.placeholder = value === null ? 'NULL' : value === '' ? T('empty text') : value !== undefined ? '' : c.dflt !== null ? T`default: ${c.dflt}` : c.auto ? T('automatic') : c.notnull ? T('required') : 'NULL';
     f.input?.removeAttribute('aria-invalid');
     f.node.classList.toggle('edited', this.changed(f));
     this.drawSql();
@@ -259,7 +260,7 @@ const RecordForm = {
   drawSql() {
     if (!this.showSql || this.locked) return;
     const changes = this.changes(), write = v => v instanceof Uint8Array && v.length > 24 ? SqlText.literal(v.subarray(0, 24)).slice(0, -1) + "...'" : SqlText.literal(v);
-    this.preview.replaceChildren(this.isNew || Object.keys(changes).length ? sqlBlock(this.sql(Browse.page.info, this.key, changes, write)) : el('p', { class: 'hint' }, 'Nothing has been changed yet.'));
+    this.preview.replaceChildren(this.isNew || Object.keys(changes).length ? sqlBlock(this.sql(Browse.page.info, this.key, changes, write)) : el('p', { class: 'hint' }, T('Nothing has been changed yet.')));
   },
 
   // ---------------------------------------------------------------- the controls: each sets f.input and f.show(value)
@@ -283,7 +284,7 @@ const RecordForm = {
       return f.input;
     },
     bool(f) {
-      const text = el('span'), say = () => { text.textContent = f.value === undefined ? 'Default' : f.value === null ? 'No value' : f.input.checked ? 'Yes (1)' : 'No (0)'; };
+      const text = el('span'), say = () => { text.textContent = f.value === undefined ? T('Default') : f.value === null ? T('No value') : f.input.checked ? T('Yes (1)') : T('No (0)'); };
       f.input = el('input', { type: 'checkbox', onchange: () => { this.set(f, f.input.checked ? 1n : 0n); say(); } });
       f.show = v => { f.input.checked = v != null && Database.text(v) === '1'; f.input.indeterminate = v == null; say(); };
       return el('div', { class: 'check' }, f.input, text);
@@ -293,20 +294,20 @@ const RecordForm = {
       f.input = el('input', { type, step: format.includes('.') ? '0.001' : format.includes('SS') ? '1' : undefined, max: type === 'date' ? '9999-12-31' : type === 'time' ? undefined : '9999-12-31T23:59',
         oninput: () => this.set(f, f.input.value ? this.fromInput(format, f.input.value) : this.cleared(f)) });
       f.show = v => { f.input.value = v == null ? '' : v.replace(' ', 'T'); };
-      f.check = () => f.input.validity.badInput ? 'This date is not complete.' : '';
+      f.check = () => f.input.validity.badInput ? T('This date is not complete.') : '';
       const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
-      return el('div', { class: 'joined' }, f.input, type === 'date' && !f.locked ? button('Today', () => { this.set(f, today()); f.show(f.value); }, { title: `Set ${f.c.name} to today` }) : null);
+      return el('div', { class: 'joined' }, f.input, type === 'date' && !f.locked ? button(T('Today'), () => { this.set(f, today()); f.show(f.value); }, { title: T`Set ${f.c.name} to today` }) : null);
     },
     blob(f) {
       const box = el('div', { class: 'blob-box' }), visible = Browse.grid.columns.findIndex(c => c.name === f.c.name);
-      f.show = v => { box.replaceChildren(v instanceof Uint8Array ? Dock.image(v) || '' : '', el('span', {}, v instanceof Uint8Array ? `BLOB, ${v.length.toLocaleString('en')} bytes` : v == null ? 'No value' : Database.text(v))); };
+      f.show = v => { box.replaceChildren(v instanceof Uint8Array ? Dock.image(v) || '' : '', el('span', {}, v instanceof Uint8Array ? T`BLOB, ${v.length.toLocaleString('en')} bytes` : v == null ? T('No value') : Database.text(v))); };
       const load = async () => { const file = await Files.pick(''); if (file) { this.set(f, file.bytes); f.show(f.value); } };
       const panel = async () => { if (await this.leave()) { const r = this.at - Browse.offset; this.node.close(); Browse.grid.select(r, visible); Dock.show('cell'); this.after = $('#cellText'); } };
-      return el('div', { class: 'blob-field' }, box, f.locked ? null : el('div', { class: 'row' }, f.input = button('Load file', load), !this.isNew && visible >= 0 ? button('Open in Edit Cell', panel) : null));
+      return el('div', { class: 'blob-field' }, box, f.locked ? null : el('div', { class: 'row' }, f.input = button(T('Load file'), load), !this.isNew && visible >= 0 ? button(T('Open in Edit Cell'), panel) : null));
     },
     /** A search box with a list. The text is the label of the row, the key stands beside it. */
     link(f) {
-      const { link } = f.c, name = Database.label(link.table), key = el('code', { class: 'key', id: f.id + '-key' }), list = el('div', { class: 'pick-list', role: 'listbox', id: f.id + '-list', 'aria-label': `Rows of ${name}`, hidden: true });
+      const { link } = f.c, name = Database.label(link.table), key = el('code', { class: 'key', id: f.id + '-key' }), list = el('div', { class: 'pick-list', role: 'listbox', id: f.id + '-list', 'aria-label': T`Rows of ${name}`, hidden: true });
       let rows = [], active = -1;
       const close = () => { list.hidden = true; active = -1; f.input.setAttribute('aria-expanded', 'false'); f.input.removeAttribute('aria-activedescendant'); };
       const mark = i => {
@@ -318,7 +319,7 @@ const RecordForm = {
       const open = text => {
         if (f.locked || !attempt(() => { rows = this.search(App.db, link, text); })) return;
         list.replaceChildren(...rows.map(([k, l], i) => el('div', { role: 'option', id: `${f.id}-option-${i}`, 'aria-selected': 'false', onmousedown: e => e.preventDefault(), onclick: () => choose(rows[i]) }, el('span', {}, l || Database.text(k)), l ? el('code', {}, Database.text(k)) : null)),
-          ...(rows.length === 50 ? [el('small', {}, 'The first 50 rows. Type to find others.')] : rows.length ? [] : [el('small', {}, text ? 'Nothing found.' : `${name} has no rows yet.`)]));
+          ...(rows.length === 50 ? [el('small', {}, T('The first 50 rows. Type to find others.'))] : rows.length ? [] : [el('small', {}, text ? T('Nothing found.') : T`${name} has no rows yet.`)]));
         list.hidden = false; f.input.setAttribute('aria-expanded', 'true'); f.input.removeAttribute('aria-activedescendant');
         active = -1;
         if (text && rows.length) mark(0);
@@ -329,7 +330,7 @@ const RecordForm = {
         stop();
         if (f.typed == null) return;
         const text = f.typed.trim(), hits = this.search(App.db, link, text).filter(([k, l]) => Database.text(k) === text || (l !== null && Database.lower(l) === Database.lower(text)));
-        if (hits.length === 1) choose(hits[0]); else f.message.textContent = `Choose a row of ${name} from the list.`;
+        if (hits.length === 1) choose(hits[0]); else f.message.textContent = T`Choose a row of ${name} from the list.`;
       };
       f.input = el('input', { type: 'text', role: 'combobox', autocomplete: 'off', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': list.id,
         onclick: () => { if (list.hidden) { f.input.select(); open(''); } },
@@ -353,7 +354,7 @@ const RecordForm = {
       f.show = v => {
         const label = v == null ? null : this.label(App.db, link, v);
         f.input.value = v == null ? '' : label || Database.text(v); key.textContent = label ? Database.text(v) : '';
-        f.message.textContent = v != null && label === undefined ? `No row of ${name} has this key.` : '';
+        f.message.textContent = v != null && label === undefined ? T`No row of ${name} has this key.` : '';
       };
       f.check = () => { f.settle(); return f.typed != null ? f.message.textContent : ''; };
       return el('div', { class: 'picker' }, el('div', { class: 'joined' }, f.input, key), list);
@@ -392,8 +393,8 @@ const RecordForm = {
   async leave() {
     if (!this.dirty) return true;
     let drop = false;
-    const discard = button('Discard edits', e => { drop = true; e.target.closest('dialog').close(); });
-    const save = await dialog('Unsaved edits', [el('p', {}, 'This record has edits that are not saved.'), el('div', { class: 'row' }, discard)], { ok: this.isNew ? 'Insert' : 'Save' });
+    const discard = button(T('Discard edits'), e => { drop = true; e.target.closest('dialog').close(); });
+    const save = await dialog(T('Unsaved edits'), [el('p', {}, T('This record has edits that are not saved.')), el('div', { class: 'row' }, discard)], { ok: this.isNew ? T('Insert') : T('Save') });
     return save ? this.save() : drop;
   },
   /** Goes to the row before or after this one, in the order of the grid. */
@@ -403,7 +404,7 @@ const RecordForm = {
     const target = Browse.page.keys[at - Browse.offset] || App.db.browse(Browse.table, { ...options, limit: 1, offset: at }).keys[0], edited = this.dirty;
     if (!await this.leave()) return;
     this.at = edited ? this.find(target, at) : at;            // saving may have moved rows, so look for the neighbour itself
-    if (this.at < 0) { this.node.close(); toast('No row fits the filter any more.'); return; }
+    if (this.at < 0) { this.node.close(); toast(T('No row fits the filter any more.')); return; }
     const r = this.at - Browse.offset;
     if (r >= 0 && r < Browse.page.rows.length) Browse.grid.select(r, Browse.grid.cell?.[1] || 0); else Browse.goTo(this.at + 1);
     this.draw(false);                                          // the focus stays on the button, or goes to the other one at the end

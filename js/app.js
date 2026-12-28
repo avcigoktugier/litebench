@@ -6,25 +6,26 @@ const App = {
   async start() {
     Prefs.load();
     try { App.SQL = await initSqlJs({ useOldExtensionFunctions: false }); }
-    catch (e) { $('#view').replaceChildren(el('p', { class: 'empty' }, 'SQLite could not be started in this browser: ' + e.message)); return; }
+    catch (e) { $('#view').replaceChildren(el('p', { class: 'empty' }, T('SQLite could not be started in this browser: ') + e.message)); return; }
     if (!await Session.restore()) { App.db = App.sample(); Prefs.setUp(App.db); }
     App.views.forEach(v => v.build());
     Dock.init();
+    $('#toolbar').setAttribute('aria-label', T('File')); $('#tabs').setAttribute('aria-label', T('Views'));
     $('#toolbar').append(
-      menu('Database', [['New database', () => Templates.dialog()], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
-        null, ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], null, ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Load exercise set', () => PracticeDesk.pick()], null, ['Preferences', () => Prefs.dialog()], ['Forget saved session', () => Session.forget()], null, ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
-      button('Open', () => App.openDialog()),
-      menu('Import', [['CSV, Excel or JSON file', () => Files.importTable()], ['Rows from clipboard', () => Files.importClipboard()], ['SQL file', () => Files.importSql()]]),
-      menu('Export', [['Database file (.db)', () => App.exportDatabase()], ['Database as SQL', () => Files.exportSql()], ['Tables as CSV', () => Files.exportTables('csv')], ['Tables as Excel', () => Files.exportTables('xlsx')], ['Tables as JSON', () => Files.exportTables('json')]]),
+      menu(T('Database'), [[T('New database'), () => Templates.dialog()], [T('Sample library database'), () => App.replace(App.sample)], [T('Open read-only'), async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], [T('Recent files'), () => Recent.dialog()], [T('Save As'), () => App.saveAs()],
+        null, [T('Attach database'), () => App.attachDialog()], [T('Detach database'), () => App.detachDialog()], [T('Encryption'), () => App.encryptionDialog()], [T('Compact'), () => Pragmas.compact()], null, [T('Open project'), () => Files.openProject()], [T('Save project'), () => Files.saveProject()], [T('Load exercise set'), () => PracticeDesk.pick()], null, [T('Preferences'), () => Prefs.dialog()], [T('Forget saved session'), () => Session.forget()], null, [T('Keyboard shortcuts'), () => App.help()], [T('Welcome'), () => Welcome.dialog()], [T('Take the tour'), () => Welcome.tour()]]),
+      button(T('Open'), () => App.openDialog()),
+      menu(T('Import'), [[T('CSV, Excel or JSON file'), () => Files.importTable()], [T('Rows from clipboard'), () => Files.importClipboard()], [T('SQL file'), () => Files.importSql()]]),
+      menu(T('Export'), [[T('Database file (.db)'), () => App.exportDatabase()], [T('Database as SQL'), () => Files.exportSql()], [T('Tables as CSV'), () => Files.exportTables('csv')], [T('Tables as Excel'), () => Files.exportTables('xlsx')], [T('Tables as JSON'), () => Files.exportTables('json')]]),
       // The changes stand together at the end, with Write Changes as the main action of the program.
-      App.undoButton = button('Undo', () => App.undo(), { class: 'icon undo group' }), App.redoButton = button('Redo', () => App.redo(), { class: 'icon redo' }),
-      App.revertButton = button('Revert Changes', () => App.revert()),
-      App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }));
+      App.undoButton = button(T('Undo'), () => App.undo(), { class: 'icon undo group' }), App.redoButton = button(T('Redo'), () => App.redo(), { class: 'icon redo' }),
+      App.revertButton = button(T('Revert Changes'), () => App.revert()),
+      App.writeButton = button(T('Write Changes'), () => App.write(), { title: 'Ctrl+S' }));
     Palette.start();
     Look.start();
     $('#tabs').append(...App.views.map(v => v.tabButton = button(v.title, () => App.show(v), { role: 'tab' })));
 
-    addEventListener('beforeunload', e => { if (App.dirty) e.preventDefault(); });
+    addEventListener('beforeunload', e => { if (App.dirty && !App.restarting) e.preventDefault(); });
     addEventListener('keydown', e => {
       const ctrl = e.ctrlKey || e.metaKey, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || $('dialog');
       if (ctrl && e.key === 's') { e.preventDefault(); if (App.dirty && !$('dialog')) App.write(); }
@@ -80,7 +81,7 @@ const App = {
   /** Called after every change: updates the buttons, the status line and the visible tab. */
   changed(schema = false) {
     App.status();
-    if (App.tab === Browse && !schema) Browse.load(); else App.tab.show();
+    if (App.tab === Browse && !schema) Browse.refresh(); else App.tab.show();
     if (['schema', 'history'].includes(Dock.current)) Dock.show(Dock.current);
   },
 
@@ -90,14 +91,14 @@ const App = {
     App.writeButton.disabled = !App.dirty || db.readOnly;
     App.writeButton.className = App.dirty ? 'accent' : '';
     App.revertButton.disabled = !db.pending;
-    App.undoButton.disabled = !db.steps.length; App.undoButton.title = db.steps.length ? `Undo: ${db.steps.at(-1).label}` : 'Ctrl+Z';
-    App.redoButton.disabled = !db.undone.length; App.redoButton.title = db.undone.length ? `Redo: ${db.undone.at(-1).label}` : 'Ctrl+Y';
-    $('#fileName').textContent = db.name + (db.readOnly ? ' (read-only)' : '');
+    App.undoButton.disabled = !db.steps.length; App.undoButton.title = db.steps.length ? T`Undo: ${db.steps.at(-1).label}` : 'Ctrl+Z';
+    App.redoButton.disabled = !db.undone.length; App.redoButton.title = db.undone.length ? T`Redo: ${db.undone.at(-1).label}` : 'Ctrl+Y';
+    $('#fileName').textContent = db.name + (db.readOnly ? T(' (read-only)') : '');
     document.title = `${App.dirty ? '• ' : ''}${db.name} - LiteBench`;
     $('#status').replaceChildren(...[
-      db.pending ? `Changes pending (${db.merged ? 'more than ' : ''}${db.steps.length})` : db.unsaved ? 'Not saved to a file yet' : 'No pending changes',
-      (n => `${n} ${n === 1 ? 'table' : 'tables'}`)(objects.filter(o => o.type === 'table' && o.kind !== 'shadow').length), ...(db.attached.length ? [`Attached: ${db.attached.map(a => a.schema).join(', ')}`] : []), ...(App.password ? ['Encrypted'] : []),
-      `Foreign keys ${db.pragma('foreign_keys') ? 'on' : 'off'}`, db.pragma('encoding'), `SQLite ${db.value('SELECT sqlite_version()')}`
+      db.pending ? T`Changes pending (${db.merged ? T('more than ') : ''}${db.steps.length})` : db.unsaved ? T('Not saved to a file yet') : T('No pending changes'),
+      (n => `${n} ${n === 1 ? T('table') : T('tables')}`)(objects.filter(o => o.type === 'table' && o.kind !== 'shadow').length), ...(db.attached.length ? [T`Attached: ${db.attached.map(a => a.schema).join(', ')}`] : []), ...(App.password ? [T('Encrypted')] : []),
+      T`Foreign keys ${db.pragma('foreign_keys') ? T('on') : T('off')}`, db.pragma('encoding'), `SQLite ${db.value('SELECT sqlite_version()')}`
     ].map(t => el('span', {}, String(t))));
   },
 
@@ -110,7 +111,7 @@ const App = {
 
   /** Opens another database. make() may throw, in which case the current one stays open. Resolves to true when it worked. */
   async replace(make, handle = null, { password = '', cipher = { version: 4 } } = {}) {
-    if (App.dirty && !await confirmDialog('Discard changes?', `${App.db.name} has changes that are not saved to a file.`, 'Discard')) return false;
+    if (App.dirty && !await confirmDialog(T('Discard changes?'), T`${App.db.name} has changes that are not saved to a file.`, T('Discard'))) return false;
     return attempt(() => {
       const next = make();
       App.db.close();
@@ -128,10 +129,11 @@ const App = {
   async make(f, readOnly = false, found = {}) {
     let { bytes } = f;
     if (!Cipher.isPlain(bytes)) {
-      if (bytes.length < 512 || bytes.length % 512) throw new Error(`${f.name} is not an SQLite database.`);
+      if (bytes.length < 512 || bytes.length % 512) throw new Error(T`${f.name} is not an SQLite database.`);
       const input = el('input', { type: 'password', id: 'password', autocomplete: 'off' });
-      const ok = await dialog(`Open ${f.name}`, [el('p', {}, 'This file is not a plain SQLite database. If it was encrypted with SQLCipher, enter its password.'), field('Password', input)], { ok: 'Open', onOk: async () => {
-        const r = await Cipher.decrypt(f.bytes, input.value);
+      const format = App.cipherFields({ version: 'auto' }, [['auto', T('Find out automatically')], ['custom', T('Custom settings')]]);
+      const ok = await dialog(T`Open ${f.name}`, [el('p', {}, T('This file is not a plain SQLite database. If it was encrypted with SQLCipher, enter its password.')), field(T('Password'), input), format.node], { ok: T('Open'), onOk: async () => {
+        const r = await Cipher.decrypt(f.bytes, input.value, format.get());
         bytes = r.bytes; Object.assign(found, { password: input.value, cipher: r.options });
       } });
       if (!ok) return null;
@@ -155,9 +157,9 @@ const App = {
       toast(message);
       for (const a of App.db.attached) {                       // attached files are saved only if they really changed
         const bytes = a.source.db.export();
-        if (a.saved.length !== bytes.length || a.saved.some((b, i) => b !== bytes[i])) { await Files.save(a.name, bytes); a.saved = bytes; toast(`${a.name} was saved as a download.`); }
+        if (a.saved.length !== bytes.length || a.saved.some((b, i) => b !== bytes[i])) { await Files.save(a.name, bytes); a.saved = bytes; toast(T`${a.name} was saved as a download.`); }
       }
-    } catch (e) { toast('The changes are kept here, but the file was not saved: ' + e.message, true); }
+    } catch (e) { toast(T('The changes are kept here, but the file was not saved: ') + e.message, true); }
     App.status();
   },
   async saveAs() {
@@ -167,7 +169,7 @@ const App = {
   },
 
   async revert() {
-    if (!await confirmDialog('Revert changes?', 'Everything since the last Write Changes is undone.', 'Revert')) return;
+    if (!await confirmDialog(T('Revert changes?'), T('Everything since the last Write Changes is undone.'), T('Revert'))) return;
     attempt(() => App.db.revert());
     App.changed(true);
   },
@@ -180,7 +182,7 @@ const App = {
   // ---------------------------------------------------------------- attach, encryption, help
 
   async attachDialog() {
-    if (App.db.pending) { toast('Write or revert the pending changes first.', true); return; }
+    if (App.db.pending) { toast(T('Write or revert the pending changes first.'), true); return; }
     const f = await Files.pick(Files.DB);
     if (!f) return;
     try {
@@ -189,37 +191,53 @@ const App = {
       const name = el('input', { type: 'text', id: 'schemaName', value: f.name.replace(/\.\w+$/, '').replace(/\W/g, '_').replace(/^(\d)/, '_$1') || 'other' });
       const bytes = other.toBytes();
       other.close();
-      const ok = await dialog(`Attach ${f.name}`, field('Short name', name, 'Its tables are then written as name.table in SQL.'), { ok: 'Attach', onOk: () => { App.db.attach(name.value.trim(), f.name, bytes); App.db.attached.at(-1).saved = bytes; } });
-      if (ok) { App.changed(true); toast(`Attached as ${name.value.trim()}.`); }
+      const ok = await dialog(T`Attach ${f.name}`, field(T('Short name'), name, T('Its tables are then written as name.table in SQL.')), { ok: T('Attach'), onOk: () => { App.db.attach(name.value.trim(), f.name, bytes); App.db.attached.at(-1).saved = bytes; } });
+      if (ok) { App.changed(true); toast(T`Attached as ${name.value.trim()}.`); }
     } catch (e) { toast(e.message, true); }
   },
   async detachDialog() {
-    if (!App.db.attached.length) { toast('No database is attached.'); return; }
+    if (!App.db.attached.length) { toast(T('No database is attached.')); return; }
     const list = select(App.db.attached.map(a => [a.schema, `${a.schema} (${a.name})`]), App.db.attached[0].schema, null, { id: 'detach' });
-    if (await dialog('Detach database', field('Database', list), { ok: 'Detach', onOk: () => App.db.detach(list.value) })) App.changed(true);
+    if (await dialog(T('Detach database'), field(T('Database'), list), { ok: T('Detach'), onOk: () => App.db.detach(list.value) })) App.changed(true);
+  },
+
+  /** The choice of the encryption format, with the fields for settings of the user. get() returns null for "automatic". */
+  cipherFields(cipher, options) {
+    const base = { ...Cipher.VERSIONS[4], header: 0, ...Cipher.VERSIONS[cipher.version], ...cipher }, hashes = [['SHA-512', 'SHA512'], ['SHA-256', 'SHA256'], ['SHA-1', 'SHA1']];
+    const page = select(['512', '1024', '2048', '4096', '8192', '16384', '32768', '65536'], String(base.pageSize), null, { id: 'cipherPage' });
+    const iterations = el('input', { type: 'number', id: 'cipherIterations', min: 1, max: 10000000, value: base.iterations });
+    const mac = select(hashes, base.macHash || base.hash, null, { id: 'cipherMac' }), kdf = select(hashes, base.hash, null, { id: 'cipherKdf' });
+    const header = select(['0', '16', '32', '48', '64', '80', '96'], String(base.header), null, { id: 'cipherHeader' });
+    const version = select(options, String(cipher.version), v => { own.hidden = v !== 'custom'; }, { id: 'cipherVersion' });
+    const own = el('div', { class: 'fields', hidden: cipher.version !== 'custom' }, field(T('Page size'), page), field(T('KDF iterations'), iterations), field(T('HMAC algorithm'), mac), field(T('KDF algorithm'), kdf), field(T('Plaintext header size'), header));
+    const get = () => version.value === 'auto' ? null : version.value !== 'custom' ? { version: Number(version.value) }
+      : { version: 'custom', pageSize: Number(page.value), iterations: Number(iterations.value), macHash: mac.value, hash: kdf.value, header: Number(header.value) };
+    return { get, node: el('div', { class: 'cipher-fields' }, field(T('Format'), version), own) };
   },
 
   async encryptionDialog() {
-    if (App.db.pending) { toast('Write or revert the pending changes first.', true); return; }
+    if (App.db.pending) { toast(T('Write or revert the pending changes first.'), true); return; }
     const a = el('input', { type: 'password', id: 'newPassword', autocomplete: 'new-password' }), b = el('input', { type: 'password', id: 'repeatPassword', autocomplete: 'new-password' });
-    const version = select([['4', 'SQLCipher 4 (recommended)'], ['3', 'SQLCipher 3']], String(App.cipher.version), null, { id: 'cipherVersion' });
-    const ok = await dialog('Encryption', [el('p', {}, App.password ? 'This database is encrypted. Enter a new password to change it, or leave both fields empty to remove the encryption.' : 'The file is encrypted when it is saved, in the format of SQLCipher. Without the password nobody can open it, not even you.'), field('Password', a), field('Repeat password', b), field('Format', version)], { ok: 'Set', onOk: () => {
-      if (a.value !== b.value) throw new Error('The passwords differ.');
-      if (!a.value && !App.password) throw new Error('Enter a password.');
+    const format = App.cipherFields(App.cipher, [['4', T('SQLCipher 4 (recommended)')], ['3', 'SQLCipher 3'], ['2', 'SQLCipher 2'], ['custom', T('Custom settings')]]);
+    const ok = await dialog(T('Encryption'), [el('p', {}, App.password ? T('This database is encrypted. Enter a new password to change it, or leave both fields empty to remove the encryption.') : T('The file is encrypted when it is saved, in the format of SQLCipher. Without the password nobody can open it, not even you.')), field(T('Password'), a), field(T('Repeat password'), b), format.node], { ok: T('Set'), onOk: () => {
+      if (a.value !== b.value) throw new Error(T('The passwords differ.'));
+      if (!a.value && !App.password) throw new Error(T('Enter a password.'));
       if (a.value) {
-        const v = Cipher.VERSIONS[version.value], db = App.db, ready = db.withReserve(v.reserve, v.pageSize);
-        if (ready !== db) { if (db.attached.length) { ready.close(); throw new Error('Detach the attached databases first.'); } Prefs.setUp(ready); db.close(); App.db = ready; App.attached(); }
-        App.cipher = { version: Number(version.value) };
+        const cipher = format.get(), v = Cipher.settings(cipher), db = App.db;
+        if (v.header && !/^x'[0-9a-f]{96}'$/i.test(a.value)) throw new Error(T("With a plaintext header the file cannot store the salt. Use a key with a salt instead of a password: x'96 hex digits'."));
+        const ready = db.withReserve(v.reserve, v.pageSize);
+        if (ready !== db) { if (db.attached.length) { ready.close(); throw new Error(T('Detach the attached databases first.')); } Prefs.setUp(ready); db.close(); App.db = ready; App.attached(); }
+        App.cipher = cipher;
       }
       App.password = a.value;
       App.db.unsaved = true;
     } });
-    if (ok) { App.changed(true); toast(App.password ? 'The next Write Changes saves an encrypted file.' : 'The next Write Changes saves a plain file.'); }
+    if (ok) { App.changed(true); toast(App.password ? T('The next Write Changes saves an encrypted file.') : T('The next Write Changes saves a plain file.')); }
   },
 
   help() {
-    dialog('Keyboard shortcuts', plainTable(['Keys', 'Action'], [['Ctrl+K', 'Search commands, tables and exercises'], ['Ctrl+S', 'Write changes'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo (outside text fields)'], ['Alt+1 to Alt+6', 'Change tab'], ['Ctrl+Enter or F5', 'Execute SQL'], ['Shift+F5', 'Execute the current statement'], ['Ctrl+Space', 'Suggest words'], ['Ctrl+/', 'Comment or uncomment lines'], ['Ctrl+F, F3', 'Find, find next'],
-      ['Arrows, Shift+arrows', 'Move, select cells'], ['Enter or typing', 'Edit the cell'], ['F4', 'Edit the record in a form'], ['Delete', 'Set cells to NULL'], ['Ctrl+C, Ctrl+V', 'Copy and paste cells, also from Excel'], ['Ctrl+click on a foreign key', 'Go to the row it refers to'], ['Ctrl+click on a title', 'Sort by several columns'], ...(window.desktop ? Desktop.KEYS : [])]), { ok: 'Done' });
+    dialog(T('Keyboard shortcuts'), plainTable([T('Keys'), T('Action')], [['Ctrl+K', T('Search commands, tables and exercises')], ['Ctrl+S', T('Write changes')], ['Ctrl+Z, Ctrl+Y', T('Undo, redo (outside text fields)')], ['Alt+1 to Alt+6', T('Change tab')], ['Ctrl+Enter or F5', T('Execute SQL')], ['Shift+F5', T('Execute the current statement')], ['Ctrl+Space', T('Suggest words')], ['Ctrl+/', T('Comment or uncomment lines')], ['Ctrl+F, F3', T('Find, find next')],
+      [T('Arrows, Shift+arrows'), T('Move, select cells')], [T('Enter or typing'), T('Edit the cell')], ['F4', T('Edit the record in a form')], [T('Delete'), T('Set cells to NULL')], ['Ctrl+C, Ctrl+V', T('Copy and paste cells, also from Excel')], [T('Ctrl+click on a foreign key'), T('Go to the row it refers to')], [T('Ctrl+click on a title'), T('Sort by several columns')], ...(window.desktop ? Desktop.KEYS : [])]), { ok: T('Done') });
   }
 };
 App.start();

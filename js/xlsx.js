@@ -1,4 +1,5 @@
 /* xlsx.js - reads and writes Excel files. An .xlsx file is a zip archive of XML files. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 const Xlsx = (() => {
   const enc = new TextEncoder(), dec = new TextDecoder();
   const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -63,7 +64,7 @@ const Xlsx = (() => {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), files = new Map();
     let end = bytes.length - 22;
     while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
-    if (end < 0) throw new Error('This is not an .xlsx file.');
+    if (end < 0) throw new Error(T('This is not an .xlsx file.'));
     let at = v.getUint32(end + 16, true);
     for (let i = v.getUint16(end + 10, true); i > 0; i--) {
       const method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), start = v.getUint32(at + 42, true);

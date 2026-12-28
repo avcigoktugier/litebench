@@ -53,7 +53,7 @@ with sync_playwright() as p:
         assert r["wide"] <= r["w"] and not r["cardScrolls"], (n, r)
 
     # ------------------------------------------------ welcome dialog
-    page = visit(); welcome(page).wait_for(); assert "never leaves this computer" in welcome(page).inner_text() and welcome(page).get_by_role("button").count() == 5; shot(page, "welcome"); step("first visit: welcome dialog")
+    page = visit(); welcome(page).wait_for(); assert "never leaves this computer" in welcome(page).inner_text() and welcome(page).get_by_role("button").count() == 6; shot(page, "welcome"); step("first visit: welcome dialog")
     page.keyboard.press("Escape"); assert page.locator("dialog[open]").count() == 0
     page.reload(); page.wait_for_selector("#tabs button"); page.wait_for_timeout(200); assert page.locator("dialog[open]").count() == 0; step("second visit: no dialog")
     item(page, "Welcome"); assert welcome(page).is_visible(); btn(page, "Close").click(); step("again from the Database menu")

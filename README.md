@@ -24,13 +24,14 @@ what a browser cannot do:
 
 - A double-click on a `.db`, `.sqlite` or `.sqlite3` file opens it (after installing with the setup file).
 - *Write Changes* writes back to the file it came from, whichever way it was opened. The file is written next to the old one and then renamed, so a crash cannot leave half a database.
+- *Open in another program* under Edit Cell opens a text, picture or PDF in the program that Windows uses for it, and takes over what was changed there. Kinds of files that could run as a program are refused.
 - No frame around it: the black bar of the program is the title bar, it moves the window and holds the window buttons. Ctrl+O, Ctrl+Shift+S, zoom keys and F11 work. Closing the window asks first when changes are not saved.
 
 ```
 cd desktop
 npm install          once; downloads Electron
 npm start            runs the program from the sources
-npm test             16 steps through the real program
+npm test             18 steps through the real program
 npm run dist         makes the setup file and a portable .zip in desktop/dist
 ```
 
@@ -75,15 +76,16 @@ The list was made from the menus and dialogs in the source code of DB Browser fo
 |---|---|
 | Files | New, open, open read-only, recent files, save as, attach and detach, projects, drag and drop |
 | Changes | Write, revert, undo (and redo) |
-| Encryption | SQLCipher 4 and 3, read and write. Checked against SQLCipher itself |
+| Encryption | SQLCipher 4, 3 and 2, or own settings: page size, KDF iterations, HMAC and KDF algorithm, plaintext header. Read and write, checked against SQLCipher itself |
 | Structure | Create, modify and delete tables, indexes, views and triggers. *Modify table* changes order, types, names and all constraints. Row counts, copy CREATE, print |
-| Browse Data | Filters per column and over all columns, sorting by several columns, find and replace, display formats, conditional formats, hide and freeze columns, rowid, go to row, copy and paste blocks, duplicate, save filter as view, view editing, text encodings |
+| Browse Data | One to four windows side by side or one above the other, each with its own table and filters. Filters per column and over all columns, sorting by several columns, find and replace, display formats, conditional formats, hide and freeze columns, rowid, go to row, copy and paste blocks, duplicate, save filter as view, view editing, text encodings |
 | Edit Cell | Text, JSON, XML, binary, picture and SQL expression; formatting, load, save, print |
 | Execute SQL | Editors in tabs, suggestions, text kept after a reload, find and replace, comment, stop, query plan, save as view, export and print results |
 | Pragmas | All 19 settings, integrity, quick and foreign-key check, analyze, optimize, compact |
 | Import, export | CSV with separator, quote, encoding, conflict and empty-value options; clipboard; SQL and CSV and JSON export with options |
 | Side panel | Edit Cell, Plot with several series, SQL Log, Schema to click or drag into the editor |
-| Preferences | Theme, fonts, NULL text, page size, suggestions, SQL on opening, import and export of settings |
+| Languages | English and Turkish, chosen in the welcome dialog or in *Preferences* |
+| Preferences | Theme, fonts, colors of values and SQL, text for BLOB, type of new columns, wrapped lines, result beside the SQL, NULL text, page size, suggestions, SQL on opening, import and export of settings |
 
 Filters: `text` contains (capitals do not matter, `ö` finds `Ö`), `=x`, `<>x`, `>5`, `<=5`, `10~20` range, `=NULL`, `<>NULL`, `/regular expression/`.
 All keys are listed under *Database, Keyboard shortcuts*.
@@ -91,9 +93,10 @@ All keys are listed under *Database, Keyboard shortcuts*.
 ### Not included, and why
 
 - **Loading extensions (.dll, .so):** a browser cannot run them. Own SQL functions take their place.
-- **DBHub.io, update check, opening a cell in another program:** they belong to the desktop program.
+- **Update check and proxy settings:** the program does not connect to the internet.
+- **Opening a cell in another program** works in the desktop program only; a browser cannot start programs.
 - **FTS5 and R-Tree tables:** the SQLite build in use does not contain these two modules. FTS3 and FTS4 work.
-- **Other languages for the interface**, and several Browse windows side by side.
+- **The other 20 or so languages** of the original.
 - **Very large files:** the whole database is held in memory.
 - A SELECT can be stopped while nothing is pending. With pending changes it runs in the page itself and cannot be interrupted.
 - Chrome and Edge can write back to a file opened with *Open*. Other browsers save a download instead. The desktop program always writes back.
@@ -109,6 +112,7 @@ Plain HTML, CSS and JavaScript, without a framework. The SQLite engine is the re
  js/dock.js                    side panel
  js/grid.js  ui.js  files.js  prefs.js        data table, dialogs, import and export, settings
  js/session.js  palette.js  form.js  summary.js  templates.js  welcome.js  practiceset.js      one file per feature above
+ js/i18n.js  tr.js             the language: T('Open') looks a text up in the Turkish dictionary
  js/look.js                    light or dark, side panel on or off
  js/runner.js                  runs a SELECT in a second thread, so that it can be stopped
  ------------------------------------------------ nothing below uses the screen
@@ -146,10 +150,11 @@ Decisions worth knowing:
 ## Tests
 
 ```
-node tests/run.js            47 tests of the model
+node tests/run.js            50 tests of the model
 python tests/browser.py      55 steps through the real page
 node tests/NAME.test.js      and     python tests/browser_NAME.py       for each of: session, palette, form, summary, templates, welcome, practiceset
 python tests/browser_look.py    8 steps: theme, side panel, menus
+python tests/browser_extras.py  17 steps: data windows, encryption settings, colors, Turkish
                              82 more tests of the model and 104 more steps
 pip install playwright openpyxl sqlcipher3-binary     and     playwright install chromium
 ```

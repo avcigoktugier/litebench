@@ -1,4 +1,5 @@
 /* palette.js - Ctrl+K: one search box that finds and runs every command, table, exercise and SQL editor. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined') globalThis.Database = require('./database.js');
 
 const Palette = {
@@ -54,15 +55,15 @@ const Palette = {
   // ---------------------------------------------------------------- collecting
 
   /** Only shortcuts that the title of the button does not already give. */
-  KEYS: { Undo: 'Ctrl+Z', Redo: 'Ctrl+Y', 'Execute SQL › Edit › Find and replace': 'Ctrl+F', 'Execute SQL › Edit › Comment or uncomment': 'Ctrl+/' },
+  KEYS: { [T('Undo')]: 'Ctrl+Z', [T('Redo')]: 'Ctrl+Y', [[T('Execute SQL'), T('Edit'), T('Find and replace')].join(' › ')]: 'Ctrl+F', [[T('Execute SQL'), T('Edit'), T('Comment or uncomment')].join(' › ')]: 'Ctrl+/' },
   shortcut(key, title = '') { return Palette.KEYS[key] ?? title.match(/((Ctrl|Shift|Alt)\+\S+|F\d+)( or \S+)?$/)?.[0] ?? ''; },
 
   /** Why a button is disabled, as far as the program knows it. */
   reason(label) {
     const { db } = App;
-    if (db.readOnly && !['Undo', 'Redo', 'Revert Changes', 'Browse Table'].includes(label)) return 'The database is read-only';
-    if (label === 'Compact Database') return 'Write or revert the changes first';
-    return { 'Write Changes': 'No changes to write', 'Revert Changes': 'No pending changes', Undo: 'Nothing to undo', Redo: 'Nothing to redo' }[label] || 'Not possible for what is selected';
+    if (db.readOnly && ![T('Undo'), T('Redo'), T('Revert Changes'), T('Browse Table')].includes(label)) return T('The database is read-only');
+    if (label === T('Compact Database')) return T('Write or revert the changes first');
+    return { [T('Write Changes')]: T('No changes to write'), [T('Revert Changes')]: T('No pending changes'), [T('Undo')]: T('Nothing to undo'), [T('Redo')]: T('Nothing to redo') }[label] || T('Not possible for what is selected');
   },
 
   /** Reads the commands from the buttons that are really there, so a new menu entry is found without being listed here. */
@@ -74,35 +75,38 @@ const Palette = {
     });
   },
 
+  /** Browse Data can show several windows: the commands are those of the window in use. */
+  root: view => view.active?.node || view.node,
+
   /** Clicks the button itself. It is looked up again, because showing its tab may have built the toolbar anew. */
   press(key, label, view) {
     if (view && App.tab !== view) App.show(view);
-    const now = Palette.buttons(view ? view.node : $('#toolbar'), view).find(c => c.key === key);
-    if (now && !now.off) now.node.click(); else toast(`${label}: ${(now?.off || 'Not available right now').replace(/^./, c => c.toLowerCase())}.`);
+    const now = Palette.buttons(view ? Palette.root(view) : $('#toolbar'), view).find(c => c.key === key);
+    if (now && !now.off) now.node.click(); else toast(`${label}: ${(now?.off || T('Not available right now')).replace(/^./, c => c.toLocaleLowerCase(Lang.current))}.`);
   },
 
   /** Everything that can be chosen now. A part that fails, for example on a damaged schema, does not take the others with it. */
   collect() {
     const items = [], part = fn => { try { items.push(...fn()); } catch { /* the other parts still work */ } };
     part(() => Palette.buttons($('#toolbar')));
-    part(() => App.views.map((v, i) => ({ group: 'Tab', label: v.title, keys: i < 6 ? `Alt+${i + 1}` : '', run: () => App.show(v) })));
+    part(() => App.views.map((v, i) => ({ group: T('Tab'), label: v.title, keys: i < 6 ? `Alt+${i + 1}` : '', run: () => App.show(v) })));
     for (const v of App.views) part(() => {
       if (v === Tools) return [];                                                       // its buttons belong to the open tool, see Tools.LIST below
       if (v !== App.tab && [Structure, Browse, Pragmas].includes(v)) v.show(true);      // these build their toolbar when shown, true: only the toolbar
-      return Palette.buttons(v.node, v);
+      return Palette.buttons(Palette.root(v), v);
     });
-    part(() => Tools.LIST.map(([id, label]) => ({ group: 'Tools', label, run: () => { App.show(Tools); Tools.open(id); } })));
-    part(() => [...Dock.tabs.children].map(b => ({ group: 'Side panel', label: b.textContent, run: () => {
+    part(() => Tools.LIST.map(([id, label]) => ({ group: T('Tools'), label, run: () => { App.show(Tools); Tools.open(id); } })));
+    part(() => [...Dock.tabs.children].map(b => ({ group: T('Side panel'), label: b.textContent, run: () => {
       if (document.body.classList.contains('no-dock')) App.show(Browse);                // Diagram and Tools hide the side panel
       b.click(); b.focus();
     } })));
     part(() => ['main', ...App.db.attached.map(a => a.schema)].flatMap(s => App.db.objects(s)).filter(o => ['table', 'view'].includes(o.type) && o.kind !== 'shadow').flatMap(o => {
-      const name = Database.label(o.name), group = o.type === 'view' ? 'View' : 'Table';
-      return [{ group, name, label: `Browse ${name}`, run: () => { App.openTable(o.name); Browse.grid.table.focus({ preventScroll: true }); } },
-        { group, name, label: `Structure of ${name}`, run: () => { Structure.selected = o; App.show(Structure); Structure.tree.querySelector('.selected .name')?.focus(); } }];
+      const name = Database.label(o.name), group = o.type === 'view' ? T('View') : T('Table');
+      return [{ group, name, label: T`Browse ${name}`, run: () => { App.openTable(o.name); Browse.grid.table.focus({ preventScroll: true }); } },
+        { group, name, label: T`Structure of ${name}`, run: () => { Structure.selected = o; App.show(Structure); Structure.tree.querySelector('.selected .name')?.focus(); } }];
     }));
-    part(() => Execute.editors.map((e, i) => ({ key: `SQL editor › ${i} ${e.name}`, group: 'SQL editor', label: e.name, run: () => { App.show(Execute); Execute.open(i); Execute.input.focus(); } })));
-    part(() => Practice.EXERCISES.map(e => ({ group: `SQL practice › ${e.level}`, label: e.title, run: () => {
+    part(() => Execute.editors.map((e, i) => ({ key: `SQL editor › ${i} ${e.name}`, group: T('SQL editor'), label: e.name, run: () => { App.show(Execute); Execute.open(i); Execute.input.focus(); } })));
+    part(() => Practice.EXERCISES.map(e => ({ group: `${T('SQL practice')} › ${e.level}`, label: e.title, run: () => {
       if (Runner.busy && Tools.checking) Runner.stop();
       Tools.learned.current = e.id; Tools.keepLearned();
       App.show(Tools); Tools.open('practice'); $('#answer').focus();
@@ -123,7 +127,7 @@ const Palette = {
 
   start() {
     const mac = /Mac|iPhone|iPad/.test(navigator.platform), keys = mac ? 'Cmd+K' : 'Ctrl+K';
-    $('#toolbar').prepend(button('Search commands', () => Palette.open(), { id: 'openPalette', title: keys, 'aria-haspopup': 'dialog', 'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K' }));
+    $('#toolbar').prepend(button(T('Search commands'), () => Palette.open(), { id: 'openPalette', title: keys, 'aria-haspopup': 'dialog', 'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K' }));
     // Caught on the way down, before an editor or a cell sees it. On a Mac Ctrl+K stays what it is there: delete to the end of the line.
     addEventListener('keydown', e => {
       if (e.key.toLowerCase() !== 'k' || e.altKey || e.shiftKey || !(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
@@ -139,12 +143,12 @@ const Palette = {
     const at = document.activeElement;
     // A cell being edited and an open menu disappear when they lose the focus, so remember what stays.
     Palette.back = at.closest('td.editing')?.closest('table') || at.closest('.menu')?.querySelector('.menu-button') || at;
-    Palette.input = el('input', { type: 'text', id: 'paletteInput', role: 'combobox', placeholder: 'Type a command, table or exercise', 'aria-label': 'Search commands', 'aria-autocomplete': 'list', 'aria-controls': 'paletteList', 'aria-describedby': 'paletteHint',
+    Palette.input = el('input', { type: 'text', id: 'paletteInput', role: 'combobox', placeholder: T('Type a command, table or exercise'), 'aria-label': T('Search commands'), 'aria-autocomplete': 'list', 'aria-controls': 'paletteList', 'aria-describedby': 'paletteHint',
       'aria-expanded': 'false', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, oninput: () => Palette.update(), onkeydown: e => Palette.key(e) });
-    Palette.list = el('ul', { id: 'paletteList', role: 'listbox', 'aria-label': 'Commands', onmousedown: e => e.preventDefault() });      // the focus stays in the box
+    Palette.list = el('ul', { id: 'paletteList', role: 'listbox', 'aria-label': T('Commands'), onmousedown: e => e.preventDefault() });      // the focus stays in the box
     Palette.hint = el('p', { id: 'paletteHint', class: 'hint', role: 'status' });
-    const node = Palette.node = el('dialog', { class: 'palette', 'aria-label': 'Search commands', onclose: () => { if (Palette.node === node) Palette.close(); }, onmousedown: e => { if (e.target === node) { e.preventDefault(); Palette.close(); } } },
-      el('div', { class: 'palette-head' }, Palette.input, button('Close', () => Palette.close(), { class: 'plain' })), Palette.list, Palette.hint);
+    const node = Palette.node = el('dialog', { class: 'palette', 'aria-label': T('Search commands'), onclose: () => { if (Palette.node === node) Palette.close(); }, onmousedown: e => { if (e.target === node) { e.preventDefault(); Palette.close(); } } },
+      el('div', { class: 'palette-head' }, Palette.input, button(T('Close'), () => Palette.close(), { class: 'plain' })), Palette.list, Palette.hint);
     document.body.append(node);
     node.showModal();
     Palette.input.focus();
@@ -165,14 +169,14 @@ const Palette = {
   update() {
     const query = Palette.input.value, typed = Palette.words(query).length, known = new Map(Palette.items.map(i => [i.key, i]));
     const used = Palette.used.map(k => known.get(k)).filter(Boolean);
-    const all = typed ? Palette.search(Palette.items, query, Palette.used) : [...new Set([...used, ...Palette.items.filter(i => i.group === 'Tab')])];
+    const all = typed ? Palette.search(Palette.items, query, Palette.used) : [...new Set([...used, ...Palette.items.filter(i => i.group === T('Tab'))])];
     Palette.hits = all.slice(0, Palette.LIMIT);
     Palette.list.replaceChildren(...Palette.hits.map((h, i) => el('li', { role: 'option', id: 'palette-' + i, title: h.key, 'aria-disabled': h.off ? 'true' : null, onclick: () => Palette.choose(i), onmousemove: () => { if (Palette.at !== i) Palette.select(i, false); } },
       el('span', { class: 'what' }, h.group && el('span', { class: 'where' }, h.group + ' › '), h.label), h.off ? el('small', {}, h.off) : h.keys && el('kbd', {}, h.keys))));
     Palette.list.hidden = !all.length;
     Palette.input.setAttribute('aria-expanded', String(!!all.length));
-    Palette.hint.textContent = !typed ? `${used.length ? 'Recently used first. ' : ''}Type part of a name, in any order: csv exp`
-      : !all.length ? 'Nothing found. Try fewer letters.' : all.length > Palette.LIMIT ? `${all.length} found, the best ${Palette.LIMIT} are shown.` : `${all.length} found. Enter runs the marked one.`;
+    Palette.hint.textContent = !typed ? T`${used.length ? T('Recently used first. ') : ''}Type part of a name, in any order: csv exp`
+      : !all.length ? T('Nothing found. Try fewer letters.') : all.length > Palette.LIMIT ? T`${all.length} found, the best ${Palette.LIMIT} are shown.` : T`${all.length} found. Enter runs the marked one.`;
     Palette.select(0);
   },
 

@@ -1,7 +1,7 @@
 /* desktop.js - used only inside the desktop program (see desktop/). There a file is known by its path, so LiteBench can
    write back to any file, also one that was opened by double-click. In a browser this file does nothing. */
 const Desktop = window.desktop ? {
-  KEYS: [['Ctrl+O', 'Open a database'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl++, Ctrl+-, Ctrl+0', 'Zoom in, out, normal size'], ['F11', 'Full screen']],
+  KEYS: [['Ctrl+O', T('Open a database')], ['Ctrl+Shift+S', T('Save as')], ['Ctrl++, Ctrl+-, Ctrl+0', T('Zoom in, out, normal size')], ['F11', T('Full screen')]],
   /** Stands in for the browser's file handle: the same methods, backed by the file's path. Only path and name are stored with recent files. */
   Handle: class {
     constructor(path) { this.path = path; this.name = path.split(/[\\/]/).pop(); this.kind = 'file'; }
@@ -20,7 +20,19 @@ const Desktop = window.desktop ? {
       if (/\.lbproj$/i.test(f.name)) await Files.openProject(f);
       else if (/\.lbset$/i.test(f.name)) await PracticeDesk.load(f);
       else await App.openFile(f);
-    } catch (e) { toast(`${handle.name} cannot be opened: ${e.message}`, true); }
+    } catch (e) { toast(T`${handle.name} cannot be opened: ${e.message}`, true); }
+  },
+
+  /** Opens a value in the program that Windows uses for this kind of file. A change saved there can be taken over. */
+  async openCell(cell, name, value) {
+    try {
+      const file = await window.desktop.openCell(name, value instanceof Uint8Array ? value : new TextEncoder().encode(value));
+      if (!cell.apply) { toast(T('The value was opened in another program. It is read-only here.')); return; }
+      await dialog(T('Opened in another program'), el('p', {}, T('Change the value there and save it there. Then come back and take over the change.')), { ok: T('Use the changed value'), onOk: async () => {
+        const bytes = await window.desktop.readCell(file);
+        cell.apply(value instanceof Uint8Array ? bytes : new TextDecoder().decode(bytes));
+      } });
+    } catch (e) { toast(e.message.replace(/^.*Error: /, ''), true); }
   },
 
   start() {
@@ -33,7 +45,7 @@ const Desktop = window.desktop ? {
     };
     window.showSaveFilePicker = async ({ suggestedName } = {}) => {
       const path = await window.desktop.pickSave(suggestedName);
-      if (!path) throw Object.assign(new Error('Cancelled.'), { name: 'AbortError' });
+      if (!path) throw Object.assign(new Error(T('Cancelled.')), { name: 'AbortError' });
       return new Desktop.Handle(path);
     };
     const store = Recent.store;

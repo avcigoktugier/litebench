@@ -6,8 +6,8 @@ const Dock = {
 
   init() {
     Dock.body = el('div', { class: 'dock-body' });
-    Dock.tabs = el('div', { class: 'dock-tabs', role: 'tablist', 'aria-label': 'Side panel' },
-      [['cell', 'Edit Cell'], ['plot', 'Plot'], ['log', 'SQL Log'], ['schema', 'Schema'], ['history', 'History'], ['summary', 'Summary']].map(([id, label]) =>
+    Dock.tabs = el('div', { class: 'dock-tabs', role: 'tablist', 'aria-label': T('Side panel') },
+      [['cell', T('Edit Cell')], ['plot', T('Plot')], ['log', T('SQL Log')], ['schema', T('Schema')], ['history', T('History')], ['summary', T('Summary')]].map(([id, label]) =>
         button(label, () => { Look.setPanel(true); Dock.show(id); }, { role: 'tab', id: 'dock-' + id })));
     $('#dock').replaceChildren(Dock.tabs, Dock.body);
     new ResizeObserver(() => { if (Dock.current === 'plot') Dock.draw(); }).observe($('#dock'));
@@ -37,7 +37,7 @@ const Dock = {
   },
   formatXml(text, indent = true) {
     const doc = new DOMParser().parseFromString(text, 'text/xml'), bad = doc.querySelector('parsererror');
-    if (bad) throw new Error('Not valid XML: ' + bad.textContent.split('\n')[0]);
+    if (bad) throw new Error(T('Not valid XML: ') + bad.textContent.split('\n')[0]);
     const flat = text.replace(/>\s+</g, '><').trim();
     if (!indent) return flat;
     let depth = 0;
@@ -51,10 +51,10 @@ const Dock = {
 
   cellView() {
     const c = Dock.cell;
-    if (!c) return [el('p', { class: 'empty' }, 'Select a cell to see its full value here.')];
+    if (!c) return [el('p', { class: 'empty' }, T('Select a cell to see its full value here.'))];
     const v = c.value, isBlob = v instanceof Uint8Array;
     const kind = v === null ? 'NULL' : isBlob ? 'BLOB' : typeof v === 'bigint' ? 'INTEGER' : typeof v === 'number' ? 'REAL' : 'TEXT';
-    const size = isBlob ? `${v.length.toLocaleString('en')} bytes` : kind === 'TEXT' ? `${[...v].length.toLocaleString('en')} characters` : '';
+    const size = isBlob ? T`${v.length.toLocaleString('en')} bytes` : kind === 'TEXT' ? T`${[...v].length.toLocaleString('en')} characters` : '';
     const mode = Dock.mode === 'auto' ? Dock.modeOf(v) : Dock.mode, text = v === null ? '' : isBlob ? new TextDecoder().decode(v) : Database.text(v);
     let shown = text, problem = '';
     if (mode === 'hex' || mode === 'image') shown = SqlText.toHex(isBlob ? v : new TextEncoder().encode(text)).replace(/(..)(?=.)/g, '$1 ');
@@ -63,7 +63,7 @@ const Dock = {
       if (v !== null && mode === 'xml' && Dock.pretty) shown = Dock.formatXml(text);
     } catch (e) { problem = e.message; }
     const input = el('textarea', { id: 'cellText', class: mode === 'text' ? '' : 'mono', value: mode === 'sql' ? '' : shown, readOnly: !c.apply, spellcheck: false, wrap: Dock.wrap ? 'soft' : 'off', dir: 'auto',
-      placeholder: mode === 'sql' ? "An SQL expression, for example: upper('abc') or 2 * 21" : v === null ? Prefs.nullText : '', 'aria-label': 'Cell value' });
+      placeholder: mode === 'sql' ? T("An SQL expression, for example: upper('abc') or 2 * 21") : v === null ? Prefs.nullText : '', 'aria-label': T('Cell value') });
     const read = () => {
       if (mode === 'hex' || mode === 'image') return SqlText.fromHex(input.value);
       if (mode === 'json') return JSON.stringify(JSON.parse(input.value));
@@ -72,19 +72,29 @@ const Dock = {
       return input.value;
     };
     const chars = isBlob && mode === 'hex' ? el('p', { class: 'mono ascii' }, Array.from(v.subarray(0, 2000), b => b > 31 && b < 127 ? String.fromCharCode(b) : '·').join('')) : null;
-    const file = () => isBlob ? 'value.' + (Dock.imageType(v)?.split('/')[1].replace('svg+xml', 'svg') || 'bin') : 'value.' + (mode === 'json' || mode === 'xml' ? mode : 'txt');
+    const file = () => isBlob ? 'value.' + (Dock.imageType(v)?.split('/')[1].replace('svg+xml', 'svg') || (v[0] === 0x25 && v[1] === 0x50 && v[2] === 0x44 && v[3] === 0x46 ? 'pdf' : 'bin')) : 'value.' + (mode === 'json' || mode === 'xml' ? mode : 'txt');
     return [
       el('p', { class: 'cell-label' }, el('strong', {}, c.label), el('span', {}, [kind, size].filter(Boolean).join(', '))),
-      el('div', { class: 'row' }, select([['auto', `Automatic (${Dock.modeOf(v)})`], ['text', 'Text'], ['json', 'JSON'], ['xml', 'XML'], ['hex', 'Binary (hex)'], ['image', 'Picture'], ['sql', 'SQL expression']], Dock.mode, m => { Dock.mode = m; Dock.show('cell'); }, { id: 'cellMode', 'aria-label': 'Mode' }),
-        button('Wrap', () => { Dock.wrap = !Dock.wrap; Dock.show('cell'); }, { 'aria-pressed': String(Dock.wrap) }), ['json', 'xml'].includes(mode) && button('Pretty', () => { Dock.pretty = !Dock.pretty; Dock.show('cell'); }, { 'aria-pressed': String(Dock.pretty) })),
+      el('div', { class: 'row' }, select([['auto', T`Automatic (${Dock.modeOf(v)})`], ['text', T('Text')], ['json', 'JSON'], ['xml', 'XML'], ['hex', T('Binary (hex)')], ['image', T('Picture')], ['sql', T('SQL expression')]], Dock.mode, m => { Dock.mode = m; Dock.show('cell'); }, { id: 'cellMode', 'aria-label': T('Mode') }),
+        button(T('Wrap'), () => { Dock.wrap = !Dock.wrap; Dock.show('cell'); }, { 'aria-pressed': String(Dock.wrap) }), ['json', 'xml'].includes(mode) && button(T('Pretty'), () => { Dock.pretty = !Dock.pretty; Dock.show('cell'); }, { 'aria-pressed': String(Dock.pretty) })),
       isBlob ? Dock.image(v) : null, problem && el('p', { class: 'dialog-error' }, problem), input, chars,
       c.apply ? el('div', { class: 'row' },
-        button('Apply', () => attempt(() => c.apply(read())), { class: 'primary', title: 'Ctrl+Enter' }),
-        button('Set NULL', () => attempt(() => c.apply(null))),
-        button('Load file', async () => { const f = await Files.pick(''); if (f) attempt(() => c.apply(/\.(txt|json|xml|csv|sql|md|html?)$/i.test(f.name) ? new TextDecoder().decode(f.bytes) : f.bytes)); }))
-        : el('p', { class: 'hint' }, 'This value is read-only.'),
-      v !== null ? el('div', { class: 'row' }, button('Save value as file', () => Files.saveSafely(file(), isBlob ? v : text)), button('Copy', () => copyText(input.value)), button('Print', () => printNode(c.label, el('pre', {}, input.value)))) : null
+        button(T('Apply'), () => attempt(() => c.apply(read())), { class: 'primary', title: 'Ctrl+Enter' }),
+        button(T('Set NULL'), () => attempt(() => c.apply(null))),
+        button(T('Load file'), async () => { const f = await Files.pick(''); if (f) attempt(() => c.apply(/\.(txt|json|xml|csv|sql|md|html?)$/i.test(f.name) ? new TextDecoder().decode(f.bytes) : f.bytes)); }))
+        : el('p', { class: 'hint' }, T('This value is read-only.')),
+      v !== null ? el('div', { class: 'row' }, button(T('Save value as file'), () => Files.saveSafely(file(), isBlob ? v : text)), button(T('Copy'), () => copyText(input.value)), mode === 'hex' && button(T('Copy hex and text'), () => copyText(Dock.hexDump(isBlob ? v : new TextEncoder().encode(text)))), window.desktop?.openCell && button(T('Open in another program'), () => Desktop.openCell(c, file(), isBlob ? v : text)), button(T('Print'), () => printNode(c.label, el('pre', {}, input.value)))) : null
     ].filter(Boolean);
+  },
+
+  /** Sixteen bytes per line: position, hexadecimal, text. */
+  hexDump(bytes) {
+    const lines = [];
+    for (let at = 0; at < bytes.length; at += 16) {
+      const part = Array.from(bytes.subarray(at, at + 16));
+      lines.push(`${at.toString(16).padStart(8, '0')}  ${part.map(b => b.toString(16).padStart(2, '0')).join(' ').padEnd(47)}  ${part.map(b => b > 31 && b < 127 ? String.fromCharCode(b) : '.').join('')}`);
+    }
+    return lines.join('\n');
   },
 
   /** Recognises pictures by their first bytes. */
@@ -96,7 +106,7 @@ const Dock = {
     const type = Dock.imageType(bytes);
     if (!type) return null;
     const url = URL.createObjectURL(new Blob([bytes], { type }));
-    return el('img', { src: url, alt: 'Picture stored in this cell', onload: () => URL.revokeObjectURL(url) });
+    return el('img', { src: url, alt: T('Picture stored in this cell'), onload: () => URL.revokeObjectURL(url) });
   },
 
   // ---------------------------------------------------------------- Plot
@@ -108,7 +118,7 @@ const Dock = {
     const { columns, rows, all } = Dock.data, P = Dock.plot;
     const isNumber = i => rows.some(r => r[i] !== null) && rows.every(r => r[i] === null || typeof r[i] === 'bigint' || typeof r[i] === 'number');
     const numeric = columns.filter((_, i) => isNumber(i));
-    if (!numeric.length) return [el('p', { class: 'empty' }, 'Open a table or run a query that has a number column to plot it.')];
+    if (!numeric.length) return [el('p', { class: 'empty' }, T('Open a table or run a query that has a number column to plot it.'))];
     if (!columns.includes(P.x)) P.x = columns[0];
     P.ys = P.ys.filter(y => numeric.includes(y));
     if (!P.ys.length) P.ys = [numeric.find(c => c !== P.x) || numeric[0]];
@@ -116,12 +126,12 @@ const Dock = {
     const toggle = (name, on) => { P.ys = on ? [...P.ys, name].slice(-Dock.SERIES.length) : P.ys.filter(y => y !== name); Dock.show('plot'); };
     Dock.canvas = el('div', { class: 'plot' });
     return [
-      el('div', { class: 'fields' }, field('X axis', select(columns, P.x, set('x'), { id: 'plotX' })),
-        field('Type', select([['bar', 'Bars'], ['line', 'Line'], ['step', 'Steps'], ['point', 'Points']], P.type, set('type'), { id: 'plotType' })),
-        P.type === 'bar' ? null : field('Points', select([['circle', 'Circles'], ['square', 'Squares'], ['none', 'None']], P.shape, set('shape'), { id: 'plotShape' }))),
-      el('fieldset', { class: 'series' }, el('legend', {}, 'Y axis (up to five)'), numeric.map(n => { const i = P.ys.indexOf(n), c = check(n, i >= 0, { onchange: e => toggle(n, e.target.checked) }); if (i >= 0) c.node.style.setProperty('--series', `var(${Dock.SERIES[i]})`); return c.node; })),
-      Dock.canvas, el('p', { class: 'hint' }, `Shows ${rows.length.toLocaleString('en')} rows.`),
-      el('div', { class: 'row' }, all && button('Plot all rows', () => attempt(() => { Dock.data = { columns, rows: all(), all: null }; Dock.show('plot'); })), button('Save as PNG', () => Dock.savePicture(Dock.canvas.firstChild, 'plot', 'png')), button('Save as SVG', () => Dock.savePicture(Dock.canvas.firstChild, 'plot', 'svg')))
+      el('div', { class: 'fields' }, field(T('X axis'), select(columns, P.x, set('x'), { id: 'plotX' })),
+        field(T('Type'), select([['bar', T('Bars')], ['line', T('Line')], ['step', T('Steps')], ['point', T('Points')]], P.type, set('type'), { id: 'plotType' })),
+        P.type === 'bar' ? null : field(T('Points'), select([['circle', T('Circles')], ['square', T('Squares')], ['none', T('None')]], P.shape, set('shape'), { id: 'plotShape' }))),
+      el('fieldset', { class: 'series' }, el('legend', {}, T('Y axis (up to five)')), numeric.map(n => { const i = P.ys.indexOf(n), c = check(n, i >= 0, { onchange: e => toggle(n, e.target.checked) }); if (i >= 0) c.node.style.setProperty('--series', `var(${Dock.SERIES[i]})`); return c.node; })),
+      Dock.canvas, el('p', { class: 'hint' }, T`Shows ${rows.length.toLocaleString('en')} rows.`),
+      el('div', { class: 'row' }, all && button(T('Plot all rows'), () => attempt(() => { Dock.data = { columns, rows: all(), all: null }; Dock.show('plot'); })), button(T('Save as PNG'), () => Dock.savePicture(Dock.canvas.firstChild, 'plot', 'png')), button(T('Save as SVG'), () => Dock.savePicture(Dock.canvas.firstChild, 'plot', 'svg')))
     ];
   },
 
@@ -141,7 +151,7 @@ const Dock = {
     if (kind === 'svg') { Files.saveSafely(name + '.svg', text); return; }
     const img = new Image(), canvas = el('canvas', { width: W * 2, height: H * 2 }), g = canvas.getContext('2d');
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
-    try { await img.decode(); } catch { toast('The picture could not be made. Try SVG.', true); return; }
+    try { await img.decode(); } catch { toast(T('The picture could not be made. Try SVG.'), true); return; }
     g.fillStyle = back; g.fillRect(0, 0, W * 2, H * 2); g.drawImage(img, 0, 0, W * 2, H * 2);
     canvas.toBlob(b => Files.saveSafely(name + '.png', b));
   },
@@ -203,8 +213,8 @@ const Dock = {
     Dock.list = el('ol', { class: 'log' });
     App.db.log.forEach(Dock.addLog);
     return [el('div', { class: 'row' },
-      select([['all', 'All SQL'], ['user', 'Typed by you'], ['app', 'Sent by LiteBench'], ['error', 'Errors']], Dock.logFilter, v => { Dock.logFilter = v; Dock.show('log'); }, { 'aria-label': 'Show', id: 'logFilter' }),
-      button('Clear', () => { App.db.log.length = 0; Dock.show('log'); }), button('Save', () => Files.saveSafely('log.sql', App.db.log.map(l => `-- ${l.time.toISOString()} ${l.who}\n${l.sql};\n`).join('\n')))), Dock.list];
+      select([['all', T('All SQL')], ['user', T('Typed by you')], ['app', T('Sent by LiteBench')], ['error', T('Errors')]], Dock.logFilter, v => { Dock.logFilter = v; Dock.show('log'); }, { 'aria-label': T('Show'), id: 'logFilter' }),
+      button(T('Clear'), () => { App.db.log.length = 0; Dock.show('log'); }), button(T('Save'), () => Files.saveSafely('log.sql', App.db.log.map(l => `-- ${l.time.toISOString()} ${l.who}\n${l.sql};\n`).join('\n')))), Dock.list];
   },
   addLog(entry) {
     if (Dock.current !== 'log' || !Dock.list || (Dock.logFilter !== 'all' && Dock.logFilter !== entry.who)) return;
@@ -215,7 +225,7 @@ const Dock = {
 
   /** Names to click or drag into the SQL editor. */
   schemaView() {
-    const how = select([['name', 'Name'], ['full', 'table.column'], ['select', 'SELECT statement'], ['insert', 'INSERT statement']], Dock.insertAs || 'name', v => { Dock.insertAs = v; Dock.show('schema'); }, { id: 'insertAs' });
+    const how = select([['name', T('Name')], ['full', T('table.column')], ['select', T('SELECT statement')], ['insert', T('INSERT statement')]], Dock.insertAs || 'name', v => { Dock.insertAs = v; Dock.show('schema'); }, { id: 'insertAs' });
     const text = (table, column) => {
       const kind = Dock.insertAs || 'name', t = Database.table(table), plain = n => /^[A-Za-z_]\w*$/.test(n) && !SqlText.KEYWORDS.has(n.toUpperCase()) ? n : SqlText.ident(n);
       const cols = column ? [column] : App.db.describe(table).columns.filter(c => !c.generated).map(c => c.name);
@@ -225,7 +235,7 @@ const Dock = {
       return column ? (kind === 'full' ? `${full}.${plain(column)}` : plain(column)) : full;
     };
     const item = (table, column, label) => button(label, () => { if (App.tab !== Execute) App.show(Execute); Execute.insert(text(table, column)); }, { class: 'plain', draggable: true, ondragstart: e => e.dataTransfer.setData('text/plain', text(table, column)) });
-    return [field('Click or drag inserts', how), el('div', { class: 'schema' }, App.db.tableNames().map(t => {
+    return [field(T('Click or drag inserts'), how), el('div', { class: 'schema' }, App.db.tableNames().map(t => {
       let columns = [];
       try { columns = App.db.describe(t).columns; } catch { /* a broken view */ }
       return el('details', {}, el('summary', {}, item(t, null, Database.label(t))), columns.map(c => el('div', {}, item(t, c.name, c.name), el('small', {}, c.type))));
@@ -238,11 +248,11 @@ const Dock = {
     const { steps, undone, merged, pending, unsaved } = App.db;
     const time = t => t.toLocaleTimeString('en-GB');
     return [
-      el('div', { class: 'row' }, button('Undo', () => App.undo(), { disabled: !steps.length }), button('Redo', () => App.redo(), { disabled: !undone.length }), button('Review Changes', () => { App.show(Tools); Tools.open('review'); }, { disabled: !pending })),
-      steps.length || undone.length ? el('p', { class: 'hint' }, 'Click a step to go back to that point.') : el('p', { class: 'empty' }, unsaved ? 'All changes are written in memory. Save the file to keep them.' : 'Nothing has been changed since the last Write Changes.'),
-      el('ol', { class: 'steps' }, [...undone].map((s, i) => el('li', { class: 'undone' }, button(s.label, () => App.redo(undone.length - i), { class: 'plain' }), el('time', {}, 'undone'))),
+      el('div', { class: 'row' }, button(T('Undo'), () => App.undo(), { disabled: !steps.length }), button(T('Redo'), () => App.redo(), { disabled: !undone.length }), button(T('Review Changes'), () => { App.show(Tools); Tools.open('review'); }, { disabled: !pending })),
+      steps.length || undone.length ? el('p', { class: 'hint' }, T('Click a step to go back to that point.')) : el('p', { class: 'empty' }, unsaved ? T('All changes are written in memory. Save the file to keep them.') : T('Nothing has been changed since the last Write Changes.')),
+      el('ol', { class: 'steps' }, [...undone].map((s, i) => el('li', { class: 'undone' }, button(s.label, () => App.redo(undone.length - i), { class: 'plain' }), el('time', {}, T('undone')))),
         steps.map((s, i) => el('li', { class: i === steps.length - 1 ? 'now' : '' }, button(s.label, () => App.undo(steps.length - 1 - i), { class: 'plain' }), el('time', {}, time(s.time)))).reverse(),
-        merged ? el('li', {}, 'Older steps can only be reverted together.') : null)
+        merged ? el('li', {}, T('Older steps can only be reverted together.')) : null)
     ];
   }
 };

@@ -1,5 +1,6 @@
 /* summary.js - what one column of the grid contains: counts, range, distribution, most frequent values.
    The first half is the model and runs in Node; the second half is the panel. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined' && !globalThis.Database) globalThis.Database = require('./database.js');
 const Summary = {
   SLICE: 20000,                  // rows read by one query: short enough to keep the page alive in between
@@ -16,7 +17,7 @@ const Summary = {
    */
   async read(db, table, column, { filters = {}, anywhere = '', progress = () => {}, stopped = () => false, ask = (sql, params) => db.query(sql, params, { log: false }).rows } = {}) {
     const info = db.describe(table), from = Database.table(table), name = SqlText.ident(column), { key } = info;
-    if (!info.columns.some(c => c.name === column)) throw new Error(`There is no column ${column}.`);
+    if (!info.columns.some(c => c.name === column)) throw new Error(T`There is no column ${column}.`);
     const { where, params } = Summary.where(db, info, { filters, anywhere });
     const total = key.length ? Number(db.value(`SELECT count(*) FROM ${from}`)) : 0;
     const row = x => key.length > 1 ? `(${x.join(', ')})` : x[0];
@@ -162,7 +163,7 @@ const Summary = {
       return { n: 0, from: each === 1 ? ym(from) : y(from), to: each === 1 ? ym(to) : y(to), first: ym(from), last: ym(to), next: ym(to + 1), short, long };
     });
     for (const [m, n] of months) bars[Math.floor(number(m) / each) - start].n += n;
-    return { bars, unit: each === 1 ? 'month' : each === 12 ? 'year' : `${each / 12} years` };
+    return { bars, unit: each === 1 ? T('month') : each === 12 ? T('year') : T`${each / 12} years` };
   },
 
   // ---------------------------------------------------------------- from a value to the text of a filter
@@ -247,13 +248,13 @@ const Summary = {
 
   /** Called by the side panel, also after every change of the grid. Reads the column again only when the rows may differ. */
   view() {
-    if (App.tab !== Browse || !Browse.page) { Summary.stop(); Summary.resultKey = ''; Summary.node = null; return [el('p', { class: 'empty' }, 'Open a table in Browse Data to see what its columns contain.')]; }
+    if (App.tab !== Browse || !Browse.page) { Summary.stop(); Summary.resultKey = ''; Summary.node = null; return [el('p', { class: 'empty' }, T('Open a table in Browse Data to see what its columns contain.'))]; }
     const { db } = App, { info } = Browse.page;
-    if (!info.columns.some(c => c.name === Summary.column)) { Summary.stop(); Summary.resultKey = ''; Summary.node = null; return [el('p', { class: 'empty' }, 'Press the small chart in a column title to see what the column contains.')]; }
+    if (!info.columns.some(c => c.name === Summary.column)) { Summary.stop(); Summary.resultKey = ''; Summary.node = null; return [el('p', { class: 'empty' }, T('Press the small chart in a column title to see what the column contains.'))]; }
     const { options } = Summary.scope();
     const key = JSON.stringify([db.name, Browse.table, Summary.column, options, db.fingerprint(), db.pending, db.steps.length, db.undone.length]);
     if (key !== Summary.resultKey || db !== Summary.db) { if (db !== Summary.db) Summary.result = null; Summary.resultKey = key; Summary.db = db; Summary.start(options); }
-    Summary.node = el('div', { class: 'summary', role: 'region', 'aria-label': 'Column summary', onkeydown: e => { if (e.key === 'Escape') { e.preventDefault(); Summary.close(); } } });
+    Summary.node = el('div', { class: 'summary', role: 'region', 'aria-label': T('Column summary'), onkeydown: e => { if (e.key === 'Escape') { e.preventDefault(); Summary.close(); } } });
     Summary.draw();
     return [Summary.node];
   },
@@ -289,7 +290,7 @@ const Summary = {
     if (pressed) { filters[name] = mine ? before : ''; Summary.picked = null; }
     else if (!attempt(() => {
       const text = Summary.filterFor(App.db, Browse.table, name, choice);
-      if (text === null) throw new Error('A filter cannot tell these rows from others that look the same.');
+      if (text === null) throw new Error(T('A filter cannot tell these rows from others that look the same.'));
       Summary.picked = { table: Browse.table, column: name, key, text, before };
       filters[name] = text;
     })) return;
@@ -316,21 +317,21 @@ const Summary = {
     const { result: r, busy } = Summary, { info, total } = Browse.page, column = info.columns.find(c => c.name === Summary.column);
     const count = n => n.toLocaleString('en'), filter = Browse.s.filters[Summary.column], { active } = Summary.scope();
     const out = [el('div', { class: 'summary-head' },
-      select(info.columns.map(c => c.name), Summary.column, v => { Summary.column = v; Dock.show('summary'); $('#summaryColumn').focus(); }, { id: 'summaryColumn', 'aria-label': 'Column to summarize', 'data-key': 'column' }),
-      button('Close', () => Summary.close(), { class: 'plain', 'data-key': 'close' }))];
+      select(info.columns.map(c => c.name), Summary.column, v => { Summary.column = v; Dock.show('summary'); $('#summaryColumn').focus(); }, { id: 'summaryColumn', 'aria-label': T('Column to summarize'), 'data-key': 'column' }),
+      button(T('Close'), () => Summary.close(), { class: 'plain', 'data-key': 'close' }))];
     if (busy?.shown) {
       const { key } = info;
-      busy.meter = el('progress', { max: 1, 'aria-label': 'Rows read' });
+      busy.meter = el('progress', { max: 1, 'aria-label': T('Rows read') });
       if (key.length) busy.meter.value = busy.part;
-      out.push(el('div', { class: 'summary-busy' }, el('span', { role: 'status' }, 'Counting'), busy.meter, button('Stop', () => { Summary.stop(); Summary.result = null; Summary.problem = 'Stopped.'; Summary.draw(); }, { 'data-key': 'stop' })));
+      out.push(el('div', { class: 'summary-busy' }, el('span', { role: 'status' }, T('Counting')), busy.meter, button(T('Stop'), () => { Summary.stop(); Summary.result = null; Summary.problem = T('Stopped.'); Summary.draw(); }, { 'data-key': 'stop' })));
     }
-    if (Summary.problem) out.push(el('p', { role: 'status' }, Summary.problem), el('div', { class: 'row' }, button('Count again', () => { Summary.resultKey = ''; Dock.show('summary'); }, { 'data-key': 'again' })));
+    if (Summary.problem) out.push(el('p', { role: 'status' }, Summary.problem), el('div', { class: 'row' }, button(T('Count again'), () => { Summary.resultKey = ''; Dock.show('summary'); }, { 'data-key': 'again' })));
     if (!r) return out;
 
-    const whole = check('Whole table', Summary.whole, { 'data-key': 'whole', onchange: e => { Summary.whole = e.target.checked; Dock.show('summary'); } });
+    const whole = check(T('Whole table'), Summary.whole, { 'data-key': 'whole', onchange: e => { Summary.whole = e.target.checked; Dock.show('summary'); } });
     const plural = (n, word) => `${count(n)} ${word}${n === 1 ? '' : 's'}`;
-    out.push(el('div', { class: 'summary-scope' }, el('p', {}, active && !Summary.whole ? `Of the ${plural(r.rows, 'filtered row')}.` : `Of all ${plural(r.rows, 'row')}.`), active && whole.node));
-    if (filter) out.push(el('div', { class: 'summary-filter' }, el('span', { title: filter }, `Filter ${filter.length > 60 ? filter.slice(0, 60) + '…' : filter}: ${plural(total, 'row')} in the grid`), button('Clear filter', () => Summary.clear(), { 'data-key': 'clear' })));
+    out.push(el('div', { class: 'summary-scope' }, el('p', {}, active && !Summary.whole ? T`Of the ${plural(r.rows, 'filtered row')}.` : T`Of all ${plural(r.rows, 'row')}.`), active && whole.node));
+    if (filter) out.push(el('div', { class: 'summary-filter' }, el('span', { title: filter }, T`Filter ${filter.length > 60 ? filter.slice(0, 60) + '…' : filter}: ${plural(total, 'row')} in the grid`), button(T('Clear filter'), () => Summary.clear(), { 'data-key': 'clear' })));
 
     const text = v => typeof v === 'number' && !Number.isInteger(v) ? String(Number(v.toPrecision(10))) : Database.text(v), short = v => { const s = text(v); return s.length > 60 ? s.slice(0, 60) + '…' : s; };
     const value = v => el('span', { title: text(v) }, short(v)), average = v => String(Number(Math.abs(v) < 1 ? v.toPrecision(4) : v.toFixed(2)));
@@ -338,32 +339,32 @@ const Summary = {
       const pressed = !!filter && (Summary.scope().mine ? Summary.picked.key === key : choice.texts.includes(filter));
       return el('button', { type: 'button', 'data-key': key, 'aria-pressed': String(pressed), 'aria-label': label, onclick: () => Summary.pick(choice, key, pressed), ...props }, ...inside);
     };
-    const rows = (n, v, key) => n ? choose(Summary.choice(column.name, { value: v }), key, `${plural(n, 'row')}, use as filter`, { class: 'summary-count', title: 'Show these rows' }, count(n)) : '0';
+    const rows = (n, v, key) => n ? choose(Summary.choice(column.name, { value: v }), key, T`${plural(n, 'row')}, use as filter`, { class: 'summary-count', title: T('Show these rows') }, count(n)) : '0';
     const facts = pairs => el('dl', {}, pairs.filter(Boolean).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
-    const NAMES = { numbers: 'Numbers', dates: 'Dates', text: 'Text', BLOBs: 'BLOBs' };
-    if (r.parts.length) out.push(el('p', { class: r.parts.length > 1 ? 'notice' : 'summary-kind' }, r.parts.length > 1 ? `Mixed: ${r.parts.map(p => `${count(p.n)} ${p.kind === 'text' ? (r.dates ? 'other text' : 'text') : p.n === 1 ? p.kind.slice(0, -1) : p.kind}`).join(', ')}.` : NAMES[r.parts[0].kind]));
+    const NAMES = { numbers: T('Numbers'), dates: T('Dates'), text: T('Text'), BLOBs: 'BLOBs' };
+    if (r.parts.length) out.push(el('p', { class: r.parts.length > 1 ? 'notice' : 'summary-kind' }, r.parts.length > 1 ? T`Mixed: ${r.parts.map(p => `${count(p.n)} ${p.kind === 'text' ? (r.dates ? T('other text') : T('text')) : T(p.n === 1 ? p.kind.slice(0, -1) : p.kind)}`).join(', ')}.` : NAMES[r.parts[0].kind]));
     const onlyBlobs = r.blobs && !r.distinct;
-    out.push(facts([[`Empty (${Prefs.nullText || 'NULL'})`, rows(r.nulls, null, 'null')], !onlyBlobs && ['Empty text', rows(r.empty, '', 'empty')],
-      !onlyBlobs && [r.blobs ? 'Different values, without BLOBs' : 'Different values', (r.capped ? 'more than ' : '') + count(r.distinct)]]));
+    out.push(facts([[T`Empty (${Prefs.nullText || 'NULL'})`, rows(r.nulls, null, 'null')], !onlyBlobs && [T('Empty text'), rows(r.empty, '', 'empty')],
+      !onlyBlobs && [r.blobs ? T('Different values, without BLOBs') : T('Different values'), (r.capped ? T('more than ') : '') + count(r.distinct)]]));
 
     const chart = (bars, kind, unit) => {
       if (bars.length < 2) return null;
       const high = Math.max(...bars.map(b => b.n)), range = b => b.from === b.to ? text(b.from) : `${short(b.from)} to ${short(b.to)}`;
-      return el('div', { class: 'summary-chart' }, el('h3', {}, unit ? `Rows per ${unit}` : 'Distribution'),
-        el('div', { class: 'summary-bars', role: 'group', 'aria-label': unit ? `Rows per ${unit}` : 'Distribution' }, bars.map((b, i) => choose(b.n ? Summary.choice(column.name, b, kind) : { texts: [] }, kind + i, `${range(b)}: ${plural(b.n, 'row')}`,
+      return el('div', { class: 'summary-chart' }, el('h3', {}, unit ? T`Rows per ${unit}` : T('Distribution')),
+        el('div', { class: 'summary-bars', role: 'group', 'aria-label': unit ? T`Rows per ${unit}` : T('Distribution') }, bars.map((b, i) => choose(b.n ? Summary.choice(column.name, b, kind) : { texts: [] }, kind + i, `${range(b)}: ${plural(b.n, 'row')}`,
           { disabled: !b.n, title: `${range(b)}: ${plural(b.n, 'row')}` }, el('span', { style: `height:${b.n ? Math.max(3, 100 * b.n / high) : 0}%` })))),
         el('div', { class: 'summary-ends' }, value(bars[0].from), value(bars.at(-1).to)));
     };
-    if (r.numbers) out.push(facts([['Minimum', value(r.numbers.min)], ['Maximum', value(r.numbers.max)], ['Average', average(r.numbers.avg)], r.numbers.median !== null && ['Median', value(r.numbers.median)]]), chart(r.numbers.bars, 'numbers'));
-    if (r.dates) out.push(facts([['Earliest', value(r.dates.min)], ['Latest', value(r.dates.max)]]), chart(r.dates.bars, 'dates', r.dates.unit));
-    if (r.text) out.push(facts([['Shortest', plural(r.text.min, 'character')], ['Longest', plural(r.text.max, 'character')]]));
-    if (r.blobs) out.push(facts([['Smallest BLOB', plural(r.blobs.min, 'byte')], ['Largest BLOB', plural(r.blobs.max, 'byte')], ['All BLOBs', plural(r.blobs.bytes, 'byte')]]));
-    if (r.capped) out.push(el('p', { class: 'hint' }, 'There are too many different values to keep them all. The list may miss a frequent one.'));
+    if (r.numbers) out.push(facts([[T('Minimum'), value(r.numbers.min)], [T('Maximum'), value(r.numbers.max)], [T('Average'), average(r.numbers.avg)], r.numbers.median !== null && [T('Median'), value(r.numbers.median)]]), chart(r.numbers.bars, 'numbers'));
+    if (r.dates) out.push(facts([[T('Earliest'), value(r.dates.min)], [T('Latest'), value(r.dates.max)]]), chart(r.dates.bars, 'dates', r.dates.unit));
+    if (r.text) out.push(facts([[T('Shortest'), plural(r.text.min, 'character')], [T('Longest'), plural(r.text.max, 'character')]]));
+    if (r.blobs) out.push(facts([[T('Smallest BLOB'), plural(r.blobs.min, 'byte')], [T('Largest BLOB'), plural(r.blobs.max, 'byte')], [T('All BLOBs'), plural(r.blobs.bytes, 'byte')]]));
+    if (r.capped) out.push(el('p', { class: 'hint' }, T('There are too many different values to keep them all. The list may miss a frequent one.')));
 
-    if (r.top.length && r.top[0].n === 1 && r.distinct > 10) out.push(el('p', {}, 'No value occurs twice.'));
-    else if (r.top.length) out.push(el('h3', {}, 'Most frequent values'), el('ol', { class: 'summary-top' }, r.top.map(({ value: v, n }) => el('li', {},
-      choose(Summary.choice(column.name, { value: v }), 'value' + typeof v + text(v), `${v === '' ? 'Empty text' : short(v)}: ${plural(n, 'row')}`, { title: v === '' ? 'Empty text' : text(v) },
-        el('i', { style: `width:${100 * n / r.top[0].n}%` }), el('span', { class: v === '' ? 'none' : '' }, v === '' ? 'empty text' : short(v)), el('b', {}, count(n)))))));
+    if (r.top.length && r.top[0].n === 1 && r.distinct > 10) out.push(el('p', {}, T('No value occurs twice.')));
+    else if (r.top.length) out.push(el('h3', {}, T('Most frequent values')), el('ol', { class: 'summary-top' }, r.top.map(({ value: v, n }) => el('li', {},
+      choose(Summary.choice(column.name, { value: v }), 'value' + typeof v + text(v), `${v === '' ? T('Empty text') : short(v)}: ${plural(n, 'row')}`, { title: v === '' ? T('Empty text') : text(v) },
+        el('i', { style: `width:${100 * n / r.top[0].n}%` }), el('span', { class: v === '' ? 'none' : '' }, v === '' ? T('empty text') : short(v)), el('b', {}, count(n)))))));
     return out.filter(Boolean);
   }
 };

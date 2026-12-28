@@ -1,10 +1,10 @@
 /* execute.js - the Execute SQL tab: several editors, each with its own result. */
 const Execute = {
-  title: 'Execute SQL',
+  title: T('Execute SQL'),
   editors: [], active: 0, running: false,
 
   build() {
-    this.bar = el('div', { class: 'editor-tabs', role: 'tablist', 'aria-label': 'SQL editors' });
+    this.bar = el('div', { class: 'editor-tabs', role: 'tablist', 'aria-label': T('SQL editors') });
     this.colors = el('pre', { class: 'colors', 'aria-hidden': 'true' });
     this.words = el('div', { class: 'words', role: 'listbox', hidden: true });
     this.input = el('textarea', { id: 'sql', spellcheck: false, wrap: 'off', 'aria-label': 'SQL', autocapitalize: 'off',
@@ -15,17 +15,17 @@ const Execute = {
     this.find = new FindBar({ find: (p, back) => this.findNext(p, back), replace: (p, t) => this.replaceOne(p, t), replaceAll: (p, t) => this.replaceAll(p, t), close: () => this.input.focus() });
     this.grid = new Grid({ onSelect: (r, c) => this.sendCell(r, c), onRange: t => { this.range.textContent = t; } });
     this.foot = el('div', { class: 'foot' });
-    this.runButton = button('Execute All', () => this.run(false), { class: 'primary', title: 'Ctrl+Enter or F5' });
-    this.stopButton = button('Stop', () => { this.halt = true; Runner.stop(); }, { class: 'danger', hidden: true });
+    this.runButton = button(T('Execute All'), () => this.run(false), { class: 'primary', title: 'Ctrl+Enter or F5' });
+    this.stopButton = button(T('Stop'), () => { this.halt = true; Runner.stop(); }, { class: 'danger', hidden: true });
     this.node = el('div', { class: 'execute' },
       el('div', { class: 'tools', role: 'toolbar', 'aria-label': 'SQL' },
         this.runButton, this.stopButton,
-        button('Execute Current', () => this.run(true), { title: 'The statement at the cursor. Shift+F5' }),
-        button('Explain Plan', () => this.explain()), button('Suggest Indexes', () => this.advise()),
-        button('Format', () => { this.setText(SqlText.format(this.input.value)); }),
-        menu('Edit', [['Find and replace', () => this.find.show()], ['Comment or uncomment', () => this.comment()], ['Query builder', () => { App.show(Tools); Tools.open('builder'); }]]),
-        menu('File', [['Open SQL file', () => this.openFile()], ['Save SQL file', () => Files.saveSafely(this.editor.name.replace(/\.sql$/i, '') + '.sql', this.editor.text)], ['Rename editor', () => this.rename()], ['Print SQL', () => printNode(this.editor.name, el('pre', {}, this.editor.text))]]),
-        menu('Results', [['Export as CSV', () => this.exportResult('csv')], ['Export as Excel', () => this.exportResult('xlsx')], ['Export as JSON', () => this.exportResult('json')], ['Copy with column names', () => copyText(this.grid.selectionText('names'))], ['Save query as view', () => this.saveView()], ['Print results', () => { const r = this.editor.result; if (r) printNode(this.editor.name, plainTable(r.columns, r.rows)); }]])),
+        button(T('Execute Current'), () => this.run(true), { title: T('The statement at the cursor. Shift+F5') }),
+        button(T('Explain Plan'), () => this.explain()), button(T('Suggest Indexes'), () => this.advise()),
+        button(T('Format'), () => { this.setText(SqlText.format(this.input.value)); }),
+        menu(T('Edit'), [[T('Find and replace'), () => this.find.show()], [T('Comment or uncomment'), () => this.comment()], [T('Query builder'), () => { App.show(Tools); Tools.open('builder'); }]]),
+        menu(T('File'), [[T('Open SQL file'), () => this.openFile()], [T('Save SQL file'), () => Files.saveSafely(this.editor.name.replace(/\.sql$/i, '') + '.sql', this.editor.text)], [T('Rename editor'), () => this.rename()], [T('Print SQL'), () => printNode(this.editor.name, el('pre', {}, this.editor.text))]]),
+        menu(T('Results'), [[T('Export as CSV'), () => this.exportResult('csv')], [T('Export as Excel'), () => this.exportResult('xlsx')], [T('Export as JSON'), () => this.exportResult('json')], [T('Copy with column names'), () => copyText(this.grid.selectionText('names'))], [T('Save query as view'), () => this.saveView()], [T('Print results'), () => { const r = this.editor.result; if (r) printNode(this.editor.name, plainTable(r.columns, r.rows)); }]])),
       this.bar, this.find.node, el('div', { class: 'editor' }, this.colors, this.input, this.words), this.message, this.grid.node, this.foot);
     addEventListener('pagehide', () => this.keep());
     if (!this.restore()) this.add('SQL 1', Execute.EXAMPLE);
@@ -63,8 +63,8 @@ LIMIT 5;
     this.active = i;
     this.bar.replaceChildren(...this.editors.map((e, n) => el('span', { class: n === i ? 'editor-tab selected' : 'editor-tab' },
       button(e.name, () => this.open(n), { class: 'plain', role: 'tab', 'aria-selected': String(n === i), ondblclick: () => this.rename() }),
-      this.editors.length > 1 ? button('×', () => this.close(n), { class: 'plain', 'aria-label': `Close ${e.name}` }) : null)),
-      button('+', () => this.add(`SQL ${Math.max(0, ...this.editors.map(e => +e.name.match(/^SQL (\d+)$/)?.[1] || 0)) + 1}`), { class: 'plain', 'aria-label': 'New editor' }));
+      this.editors.length > 1 ? button('×', () => this.close(n), { class: 'plain', 'aria-label': T`Close ${e.name}` }) : null)),
+      button('+', () => this.add(`SQL ${Math.max(0, ...this.editors.map(e => +e.name.match(/^SQL (\d+)$/)?.[1] || 0)) + 1}`), { class: 'plain', 'aria-label': T('New editor') }));
     this.input.value = this.editor.text;
     this.keep();
     this.paint();
@@ -72,10 +72,10 @@ LIMIT 5;
   },
   async rename() {
     const name = el('input', { type: 'text', id: 'editorName', value: this.editor.name });
-    if (await dialog('Rename editor', field('Name', name)) && name.value.trim()) { this.editor.name = name.value.trim(); this.open(this.active); }
+    if (await dialog(T('Rename editor'), field(T('Name'), name)) && name.value.trim()) { this.editor.name = name.value.trim(); this.open(this.active); }
   },
   async close(n) {
-    if (this.editors[n].text.trim() && !await confirmDialog(`Close ${this.editors[n].name}?`, 'Its SQL text will be lost.', 'Close')) return;
+    if (this.editors[n].text.trim() && !await confirmDialog(T`Close ${this.editors[n].name}?`, T('Its SQL text will be lost.'), T('Close'))) return;
     this.editors.splice(n, 1);
     this.open(Math.min(this.active - (n < this.active), this.editors.length - 1));
   },
@@ -170,10 +170,10 @@ LIMIT 5;
 
   findNext(pattern, back) {
     const text = this.input.value, all = [...text.matchAll(pattern)].filter(m => m[0]), { selectionStart: a, selectionEnd: b } = this.input;
-    if (!all.length) { toast('Nothing found.'); return; }
+    if (!all.length) { toast(T('Nothing found.')); return; }
     const m = back ? all.findLast(x => x.index + x[0].length <= a) || all.at(-1) : all.find(x => x.index >= b) || all[0];
     this.mark(m.index, m.index + m[0].length);
-    this.message.textContent = `${all.indexOf(m) + 1} of ${all.length} matches`;
+    this.message.textContent = T`${all.indexOf(m) + 1} of ${all.length} matches`;
   },
   replaceOne(pattern, text) {
     const { selectionStart: a, selectionEnd: b, value } = this.input, m = [...value.matchAll(pattern)].find(x => x.index === a && a + x[0].length === b);
@@ -183,7 +183,7 @@ LIMIT 5;
   replaceAll(pattern, text) {
     const n = [...this.input.value.matchAll(pattern)].length;
     if (n) this.setText(replaceText(this.input.value, pattern, this.find, text));
-    toast(`${n} replaced.`);
+    toast(T`${n} replaced.`);
   },
 
   // ---------------------------------------------------------------- running
@@ -201,13 +201,13 @@ LIMIT 5;
     const list = onlyCurrent ? [this.currentStatement()].filter(Boolean)
       : from !== to ? SqlText.splitStatements(value.slice(from, to)).map(s => ({ ...s, start: s.start + from, end: s.end + from, line: s.line + value.slice(0, from).split('\n').length - 1 }))
       : SqlText.splitStatements(value);
-    if (!list.length) { e.message = { text: 'There is no SQL to run.' }; this.showResult(); return; }
+    if (!list.length) { e.message = { text: T('There is no SQL to run.') }; this.showResult(); return; }
     let ms = 0, affected = 0, changed = false, last = null;
     e.result = null; e.offset = 0; this.halt = false; this.running = true;
-    const slow = setTimeout(() => { this.stopButton.hidden = false; this.runButton.hidden = true; this.message.className = 'message'; this.message.textContent = 'Running …'; }, 200);
+    const slow = setTimeout(() => { this.stopButton.hidden = false; this.runButton.hidden = true; this.message.className = 'message'; this.message.textContent = T('Running …'); }, 200);
     try {
       for (const s of list) {
-        if (this.halt) throw Object.assign(new Error('Stopped.'), { stopped: true });
+        if (this.halt) throw Object.assign(new Error(T('Stopped.')), { stopped: true });
         last = s;
         let r;
         if (Runner.canRun(s, db)) {
@@ -220,13 +220,13 @@ LIMIT 5;
         if (r.columns.length) e.result = { ...r, sql: s.sql };
       }
       e.message = { text: [
-        `${list.length} ${list.length === 1 ? 'statement' : 'statements'} run in ${ms.toFixed(1)} ms`,
-        e.result && `${e.result.rows.length.toLocaleString('en')} rows returned${e.result.truncated ? ' (stopped there, the query has more)' : ''}`,
-        affected && `${affected.toLocaleString('en')} rows changed`
+        T`${list.length} ${list.length === 1 ? T('statement') : T('statements')} run in ${ms.toFixed(1)} ms`,
+        e.result && T`${e.result.rows.length.toLocaleString('en')} rows returned${e.result.truncated ? T(' (stopped there, the query has more)') : ''}`,
+        affected && T`${affected.toLocaleString('en')} rows changed`
       ].filter(Boolean).join('. ') + '.' };
     } catch (x) {
       const done = list.indexOf(last), hint = Analysis.explain(db, x.message);
-      e.message = { error: !x.stopped, text: x.stopped ? 'The query was stopped.' : `Line ${last.line}: ${x.message}.${hint && ' ' + hint}` + (done ? ` (The ${done === 1 ? 'statement' : done + ' statements'} before it did run.)` : '') };
+      e.message = { error: !x.stopped, text: x.stopped ? T('The query was stopped.') : T`Line ${last.line}: ${x.message}.${hint && ' ' + hint}` + (done ? T` (The ${done === 1 ? T('statement') : done + T(' statements')} before it did run.)` : '') };
       if (e === this.editor && App.tab === this) this.mark(last.start, last.end);
     } finally { clearTimeout(slow); this.running = false; this.stopButton.hidden = true; this.runButton.hidden = false; }
     App.changed(changed);
@@ -240,7 +240,7 @@ LIMIT 5;
       const { rows } = App.db.query('EXPLAIN QUERY PLAN ' + s.sql, [], { who: 'user' });
       const depth = new Map([[0n, -1]]);
       e.result = { columns: ['plan'], sql: '', rows: rows.map(([id, parent, , text]) => { depth.set(id, (depth.get(parent) ?? -1) + 1); return ['\u2003'.repeat(depth.get(id)) + text]; }) };
-      e.message = { text: 'How SQLite will run this statement. SCAN reads the whole table, SEARCH uses an index.' };
+      e.message = { text: T('How SQLite will run this statement. SCAN reads the whole table, SEARCH uses an index.') };
     } catch (x) { e.message = { error: true, text: x.message }; e.result = null; }
     e.offset = 0;
     this.showResult();
@@ -250,22 +250,22 @@ LIMIT 5;
   async advise() {
     const s = this.currentStatement();
     let a;
-    if (!s || !['SELECT', 'WITH'].includes(s.keyword)) { toast('Place the cursor in a SELECT statement.'); return; }
+    if (!s || !['SELECT', 'WITH'].includes(s.keyword)) { toast(T('Place the cursor in a SELECT statement.')); return; }
     if (!attempt(() => { a = Analysis.adviseIndexes(App.db, s.sql); })) return;
-    if (!a.indexes.length) { dialog('Suggest indexes', [el('p', {}, 'No single index would change how SQLite runs this query.'), el('pre', { class: 'sql' }, a.plan[0].join('\n'))], { ok: 'Done' }); return; }
+    if (!a.indexes.length) { dialog(T('Suggest indexes'), [el('p', {}, T('No single index would change how SQLite runs this query.')), el('pre', { class: 'sql' }, a.plan[0].join('\n'))], { ok: T('Done') }); return; }
     const boxes = a.indexes.map(i => ({ ...i, box: check(`${i.table} (${i.column})`, true) }));
-    const ok = await dialog('Suggest indexes', [
-      el('p', {}, `SQLite would use ${a.indexes.length === 1 ? 'this index' : 'these indexes'}. Measured here: ${a.before.toFixed(1)} ms without, ${a.after.toFixed(1)} ms with.`),
-      ...boxes.map(b => b.box.node), el('div', { class: 'compare' }, el('div', {}, el('h3', {}, 'Plan now'), el('pre', { class: 'sql' }, a.plan[0].join('\n'))), el('div', {}, el('h3', {}, 'Plan with index'), el('pre', { class: 'sql' }, a.plan[1].join('\n')))),
-      el('p', { class: 'hint' }, 'An index makes the file larger and writing a little slower.')
-    ], { ok: 'Create', wide: true, onOk: () => { const sql = boxes.filter(b => b.box.input.checked).map(b => b.sql); if (sql.length) App.db.runSchema(...sql); } });
+    const ok = await dialog(T('Suggest indexes'), [
+      el('p', {}, T`SQLite would use ${a.indexes.length === 1 ? T('this index') : T('these indexes')}. Measured here: ${a.before.toFixed(1)} ms without, ${a.after.toFixed(1)} ms with.`),
+      ...boxes.map(b => b.box.node), el('div', { class: 'compare' }, el('div', {}, el('h3', {}, T('Plan now')), el('pre', { class: 'sql' }, a.plan[0].join('\n'))), el('div', {}, el('h3', {}, T('Plan with index')), el('pre', { class: 'sql' }, a.plan[1].join('\n')))),
+      el('p', { class: 'hint' }, T('An index makes the file larger and writing a little slower.'))
+    ], { ok: T('Create'), wide: true, onOk: () => { const sql = boxes.filter(b => b.box.input.checked).map(b => b.sql); if (sql.length) App.db.runSchema(...sql); } });
     if (ok) App.changed(true);
   },
 
   showResult() {
     const { message, result, offset } = this.editor, size = Prefs.pageSize;
     this.message.className = message?.error ? 'message error' : 'message';
-    this.message.textContent = message?.text || 'Ctrl+Enter runs everything, or only the selected text. Ctrl+Space suggests words.';
+    this.message.textContent = message?.text || T('Ctrl+Enter runs everything, or only the selected text. Ctrl+Space suggests words.');
     const rows = result ? result.rows.slice(offset, offset + size) : [];
     this.grid.cell = null;
     this.grid.setColumns((result?.columns || []).map(name => ({ name })));
@@ -278,27 +278,27 @@ LIMIT 5;
 
   sendCell(r, c) {
     const { result, offset } = this.editor;
-    Dock.setCell({ value: result.rows[offset + r][c], label: `${result.columns[c]}, row ${offset + r + 1}`, apply: null });
+    Dock.setCell({ value: result.rows[offset + r][c], label: T`${result.columns[c]}, row ${offset + r + 1}`, apply: null });
   },
 
   async openFile() { for (const f of await Files.pick('.sql,.txt', true)) this.add(f.name, new TextDecoder().decode(f.bytes)); },
 
   exportResult(kind) {
     const r = this.editor.result;
-    if (!r) { toast('Run a query first.', true); return; }
+    if (!r) { toast(T('Run a query first.'), true); return; }
     Files.exportRows(kind, 'result', r.columns, r.rows);
   },
 
   async saveView() {
     const sql = this.editor.result?.sql;
-    if (!sql || !/^(SELECT|WITH|VALUES)/i.test(sql)) { toast('Run a SELECT query first.', true); return; }
+    if (!sql || !/^(SELECT|WITH|VALUES)/i.test(sql)) { toast(T('Run a SELECT query first.'), true); return; }
     const name = el('input', { type: 'text', id: 'viewName', autocomplete: 'off' });
-    const done = await dialog('Save query as view', [field('View name', name), sqlBlock(sql)], {
-      ok: 'Save', onOk: () => {
-        if (!name.value.trim()) throw new Error('Give the view a name.');
+    const done = await dialog(T('Save query as view'), [field(T('View name'), name), sqlBlock(sql)], {
+      ok: T('Save'), onOk: () => {
+        if (!name.value.trim()) throw new Error(T('Give the view a name.'));
         App.db.runSchema(`CREATE VIEW ${SqlText.ident(name.value.trim())} AS ${sql}`);
       }
     });
-    if (done) { App.changed(true); toast(`View ${name.value.trim()} was created.`); }
+    if (done) { App.changed(true); toast(T`View ${name.value.trim()} was created.`); }
   }
 };

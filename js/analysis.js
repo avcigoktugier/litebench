@@ -1,5 +1,6 @@
 /* analysis.js - the tools DB Browser does not have: compare, profile, search, index advice, sample rows,
    documentation and explained errors. Works on Database objects, no DOM. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined' && !globalThis.Database) globalThis.Database = require('./database.js');
 const Analysis = {
   quiet: { log: false },
@@ -87,17 +88,17 @@ const Analysis = {
         sum(typeof(${n}) = 'text' AND ${n} <> '' AND ${n} NOT GLOB '*[^0-9.]*' AND ${n} NOT GLOB '0[0-9]*') FROM ${from}`).map(v => typeof v === 'bigint' ? Number(v) : v);
       const top = blobs ? [] : all(`SELECT ${n}, count(*) FROM ${from} WHERE ${n} IS NOT NULL GROUP BY ${n} HAVING count(*) > 1 ORDER BY 2 DESC, 1 LIMIT 5`).map(r => [r[0], Number(r[1])]);
       const warnings = [], nulls = total - filled;
-      if (total && !filled) warnings.push('Every value is empty.');
-      else if (nulls && nulls / total > 0.5) warnings.push(`${Math.round(100 * nulls / total)}% of the values are empty.`);
-      if (texts && numbers) warnings.push(`Text and numbers are mixed (${texts} text, ${numbers} number).`);
-      if (['INTEGER', 'REAL'].includes(affinity) && texts) warnings.push(`${texts} values are text in a number column.`);
-      if (spaces) warnings.push(`${spaces} values start or end with a space.`);
-      if (blank) warnings.push(`${blank} values are blank text instead of NULL.`);
-      if (affinity === 'TEXT' && numeric && numeric === texts && total > 2) warnings.push('All values are numbers, but the type is text: sorting puts 10 before 9.');
-      if (filled > 2 && distinct === 1) warnings.push('Every row has the same value.');
+      if (total && !filled) warnings.push(T('Every value is empty.'));
+      else if (nulls && nulls / total > 0.5) warnings.push(T`${Math.round(100 * nulls / total)}% of the values are empty.`);
+      if (texts && numbers) warnings.push(T`Text and numbers are mixed (${texts} text, ${numbers} number).`);
+      if (['INTEGER', 'REAL'].includes(affinity) && texts) warnings.push(T`${texts} values are text in a number column.`);
+      if (spaces) warnings.push(T`${spaces} values start or end with a space.`);
+      if (blank) warnings.push(T`${blank} values are blank text instead of NULL.`);
+      if (affinity === 'TEXT' && numeric && numeric === texts && total > 2) warnings.push(T('All values are numbers, but the type is text: sorting puts 10 before 9.'));
+      if (filled > 2 && distinct === 1) warnings.push(T('Every row has the same value.'));
       if (texts && !blobs && distinct > 1 && distinct < 5000) {
         const folded = Number(one(`SELECT count(DISTINCT fold(trim(${n}))) FROM ${from}`)[0]);
-        if (folded < distinct) warnings.push(`${distinct - folded} values differ from another one only in case, accents or spaces.`);
+        if (folded < distinct) warnings.push(T`${distinct - folded} values differ from another one only in case, accents or spaces.`);
       }
       let histogram = null;
       if (numbers && !texts && !blobs && distinct > 5 && !c.pk && typeof min !== 'string' && max > min) {
@@ -110,14 +111,14 @@ const Analysis = {
     const warnings = [], data = info.columns.filter(c => !c.pk).map(c => SqlText.ident(c.name));
     if (total && data.length) {
       const copies = Number(one(`SELECT coalesce(sum(n - 1), 0) FROM (SELECT count(*) AS n FROM ${from} GROUP BY ${data.join(', ')} HAVING count(*) > 1)`)[0]);
-      if (copies) warnings.push(`${copies} rows repeat another row in every column except the key.`);
+      if (copies) warnings.push(T`${copies} rows repeat another row in every column except the key.`);
     }
     if (info.kind === 'table') {
-      if (!info.columns.some(c => c.pk)) warnings.push('The table has no primary key.');
+      if (!info.columns.some(c => c.pk)) warnings.push(T('The table has no primary key.'));
       const [schema, t] = Database.split(table);
       const fks = db.query('SELECT "from", "table" FROM pragma_foreign_key_list(?, ?)', [t, schema], Analysis.quiet).rows;
       const leading = db.query('SELECT (SELECT name FROM pragma_index_info(l.name) WHERE seqno = 0) FROM pragma_index_list(?, ?) l', [t, schema], Analysis.quiet).rows.flat();
-      for (const [col, parent] of fks) if (!leading.includes(col) && !info.columns.find(c => c.name === col)?.pk) warnings.push(`The foreign key ${col} (to ${parent}) has no index, which slows down joins and deletes.`);
+      for (const [col, parent] of fks) if (!leading.includes(col) && !info.columns.find(c => c.name === col)?.pk) warnings.push(T`The foreign key ${col} (to ${parent}) has no index, which slows down joins and deletes.`);
     }
     return { table, total, columns, warnings };
   },
@@ -157,7 +158,7 @@ const Analysis = {
     };
     const used = plan().join(' ').toLowerCase();                    // a view in the query names its tables only in the plan
     const before = plan(), beforeMs = time(), tried = new Map(), readOnly = db.readOnly, wasPending = db.pending;
-    if (readOnly) throw new Error('This needs a database that is not read-only.');
+    if (readOnly) throw new Error(T('This needs a database that is not read-only.'));
     db.beginPending();
     db.db.run('SAVEPOINT advice');
     try {
@@ -227,7 +228,7 @@ const Analysis = {
     const parents = Object.fromEntries(fks.map(([from, parent, to]) => {
       const target = to || db.describe(parent).columns.find(c => c.pk)?.name;
       const values = db.query(`SELECT ${SqlText.ident(target)} FROM ${SqlText.ident(parent)} LIMIT 5000`, [], Analysis.quiet).rows.flat();
-      if (!values.length && info.columns.find(c => c.name === from).notnull && parent !== table) throw new Error(`Fill the table ${parent} first: ${from} refers to it.`);
+      if (!values.length && info.columns.find(c => c.name === from).notnull && parent !== table) throw new Error(T`Fill the table ${parent} first: ${from} refers to it.`);
       return [from, values];
     }));
     const pk = info.columns.filter(c => c.pk), auto = c => pk.length === 1 && c.pk && c.type.toUpperCase() === 'INTEGER';
@@ -240,11 +241,11 @@ const Analysis = {
         while (done < count) {
           const row = columns.map(c => parents[c.name] ? (parents[c.name].length ? parents[c.name][Math.floor(random() * parents[c.name].length)] : null) : Analysis.invent(c, start + done + failed + 1, random));
           try { st.run(row); done++; }
-          catch (e) { last = e.message; if (++failed > count * 5 + 50) throw new Error(`Only ${done} rows fit the rules of this table. ${last}`); }
+          catch (e) { last = e.message; if (++failed > count * 5 + 50) throw new Error(T`Only ${done} rows fit the rules of this table. ${last}`); }
         }
       } finally { st.free(); }
       return done;
-    }, `Add ${count} sample rows to ${table}`);
+    }, T`Add ${count} sample rows to ${table}`);
   },
 
   // ---------------------------------------------------------------- documentation
@@ -267,16 +268,16 @@ const Analysis = {
   documentation(db) {
     const cell = v => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
     const out = [`# ${db.name}`, ''], tables = Analysis.model(db);
-    out.push(`${tables.length} tables. Generated by LiteBench.`, '');
+    out.push(T`${tables.length} tables. Generated by LiteBench.`, '');
     for (const t of tables) {
-      out.push(`## ${t.name}`, '', `${Number(db.value(`SELECT count(*) FROM ${SqlText.ident(t.name)}`))} rows`, '', '| Column | Type | Key | Required | Default | Refers to |', '| --- | --- | --- | --- | --- | --- |');
+      out.push(`## ${t.name}`, '', `${Number(db.value(`SELECT count(*) FROM ${SqlText.ident(t.name)}`))} ${T('rows')}`, '', T('| Column | Type | Key | Required | Default | Refers to |'), '| --- | --- | --- | --- | --- | --- |');
       for (const c of t.columns) {
         const l = t.links.find(x => x.from === c.name);
-        out.push(`| ${cell(c.name)} | ${cell(c.type)} | ${c.pk ? 'primary' : ''} | ${c.notnull ? 'yes' : ''} | ${cell(c.dflt)} | ${l ? cell(`${l.table}.${l.to}`) : ''} |`);
+        out.push(`| ${cell(c.name)} | ${cell(c.type)} | ${c.pk ? T('primary') : ''} | ${c.notnull ? T('yes') : ''} | ${cell(c.dflt)} | ${l ? cell(`${l.table}.${l.to}`) : ''} |`);
       }
       out.push('');
     }
-    for (const [type, title] of [['index', 'Indices'], ['view', 'Views'], ['trigger', 'Triggers']]) {
+    for (const [type, title] of [['index', T('Indices')], ['view', T('Views')], ['trigger', T('Triggers')]]) {
       const list = db.objects().filter(o => o.type === type && o.sql);
       if (list.length) out.push(`## ${title}`, '', ...list.flatMap(o => [`**${o.name}**`, '', '```sql', o.sql, '```', '']));
     }
@@ -297,20 +298,20 @@ const Analysis = {
       return best && best[0] <= Math.max(1, Math.ceil(word.length / 3)) ? best[1] : null;
     };
     let m, hint = '';
-    if ((m = message.match(/no such table: (?:\w+\.)?(.+)/))) { const n = near(m[1], db.tableNames().map(Database.label)); hint = n ? `Did you mean ${n}?` : 'See Database Structure for the tables of this file.'; }
+    if ((m = message.match(/no such table: (?:\w+\.)?(.+)/))) { const n = near(m[1], db.tableNames().map(Database.label)); hint = n ? T`Did you mean ${n}?` : T('See Database Structure for the tables of this file.'); }
     else if ((m = message.match(/no such column: (?:[^.]+\.)?(.+)/))) {
       const all = db.tableNames().flatMap(t => { try { return db.describe(t).columns.map(c => c.name); } catch { return []; } });
       const word = m[1].replace(/ - .*/, ''), n = near(word, all);
-      hint = n && n !== word ? `Did you mean ${n}?` : "If this is text, put it in single quotes: 'text'.";
+      hint = n && n !== word ? T`Did you mean ${n}?` : T("If this is text, put it in single quotes: 'text'.");
     }
-    else if (/FOREIGN KEY constraint failed/.test(message)) hint = 'The row refers to a row that does not exist, or other rows still refer to it.';
-    else if ((m = message.match(/UNIQUE constraint failed: (.+)/))) hint = `Another row already has this value in ${m[1]}.`;
-    else if ((m = message.match(/NOT NULL constraint failed: (.+)/))) hint = `${m[1]} needs a value.`;
-    else if ((m = message.match(/CHECK constraint failed: (.+)/))) hint = `The value breaks this rule: ${m[1]}`;
-    else if ((m = message.match(/ambiguous column name: (.+)/))) hint = `More than one table has this column. Write table.${m[1]}.`;
-    else if (/incomplete input/.test(message)) hint = 'The statement stops too early. Is a bracket or a quote still open?';
-    else if ((m = message.match(/near "(.+)": syntax error/))) hint = `Look just before ${m[1]}: a comma, a keyword or a quote may be missing.`;
-    else if (/misuse of aggregate/.test(message)) hint = 'Conditions on count(), sum() and the like belong in HAVING, not in WHERE.';
+    else if (/FOREIGN KEY constraint failed/.test(message)) hint = T('The row refers to a row that does not exist, or other rows still refer to it.');
+    else if ((m = message.match(/UNIQUE constraint failed: (.+)/))) hint = T`Another row already has this value in ${m[1]}.`;
+    else if ((m = message.match(/NOT NULL constraint failed: (.+)/))) hint = T`${m[1]} needs a value.`;
+    else if ((m = message.match(/CHECK constraint failed: (.+)/))) hint = T`The value breaks this rule: ${m[1]}`;
+    else if ((m = message.match(/ambiguous column name: (.+)/))) hint = T`More than one table has this column. Write table.${m[1]}.`;
+    else if (/incomplete input/.test(message)) hint = T('The statement stops too early. Is a bracket or a quote still open?');
+    else if ((m = message.match(/near "(.+)": syntax error/))) hint = T`Look just before ${m[1]}: a comma, a keyword or a quote may be missing.`;
+    else if (/misuse of aggregate/.test(message)) hint = T('Conditions on count(), sum() and the like belong in HAVING, not in WHERE.');
     return hint;
   }
 };

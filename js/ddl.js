@@ -1,5 +1,6 @@
 /* ddl.js - reads and writes CREATE TABLE statements, so that a table can be edited without losing anything.
    No database, no DOM. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 if (typeof require !== 'undefined' && !globalThis.SqlText) globalThis.SqlText = require('./sqltext.js');
 const Ddl = (() => {
   const STARTS = new Set(['CONSTRAINT', 'PRIMARY', 'NOT', 'NULL', 'UNIQUE', 'CHECK', 'DEFAULT', 'COLLATE', 'REFERENCES', 'GENERATED', 'AS']);
@@ -30,7 +31,7 @@ const Ddl = (() => {
       if (tokens[i].text === '(') depth++;
       if (tokens[i].text === ')' && --depth === 0) return i + 1;
     }
-    throw new Error('A bracket is not closed.');
+    throw new Error(T('A bracket is not closed.'));
   }
 
   /**
@@ -40,7 +41,7 @@ const Ddl = (() => {
   function parse(sql) {
     const all = SqlText.tokenize(sql).filter(t => t.kind !== 'space' && t.kind !== 'comment');
     const open = all.findIndex(t => t.text === '(');
-    if (open < 1 || up(all[0]) !== 'CREATE') throw new Error('This is not a CREATE TABLE statement.');
+    if (open < 1 || up(all[0]) !== 'CREATE') throw new Error(T('This is not a CREATE TABLE statement.'));
     const end = closing(all, open);
     const text = part => part.length ? sql.slice(part[0].start, part.at(-1).start + part.at(-1).text.length) : '';
     const options = all.slice(end).map(up).join(' ');
@@ -119,8 +120,8 @@ const Ddl = (() => {
 
   function build(name, fields, { constraints = [], withoutRowid = false, strict = false } = {}) {
     const id = SqlText.ident, pk = fields.filter(f => f.pk), ai = fields.find(f => f.ai);
-    if (ai && (pk.length !== 1 || !ai.pk || ai.type.toUpperCase() !== 'INTEGER')) throw new Error('Auto-increment needs an INTEGER column that is the only primary key.');
-    if (ai && withoutRowid) throw new Error('Auto-increment does not work in a WITHOUT ROWID table.');
+    if (ai && (pk.length !== 1 || !ai.pk || ai.type.toUpperCase() !== 'INTEGER')) throw new Error(T('Auto-increment needs an INTEGER column that is the only primary key.'));
+    if (ai && withoutRowid) throw new Error(T('Auto-increment does not work in a WITHOUT ROWID table.'));
     const lines = fields.map(f => ['\t' + id(f.name), f.type, f.notnull && 'NOT NULL', f.ai && 'PRIMARY KEY AUTOINCREMENT', f.unique && 'UNIQUE',
       f.dflt && 'DEFAULT ' + defaultSql(f.dflt), f.check && `CHECK (${f.check})`, f.collate && 'COLLATE ' + f.collate, f.extra].filter(Boolean).join(' '));
     if (pk.length && !ai) lines.push(`\tPRIMARY KEY (${pk.map(f => id(f.name)).join(', ')})`);

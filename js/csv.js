@@ -1,4 +1,5 @@
 /* csv.js - reading and writing CSV (RFC 4180). No database, no DOM. */
+if (typeof require !== 'undefined') globalThis.T ??= require('./i18n.js').T;
 const Csv = (() => {
   /** Parses text into an array of rows, each an array of strings. */
   function parse(text, delimiter = ',', quote = '"') {
@@ -23,7 +24,7 @@ const Csv = (() => {
       else if (c === '\r') { if (text[i + 1] !== '\n') endRow(); }
       else { field += c; started = true; }
     }
-    if (quoted) throw new Error('The file ends inside a quoted field. Check the quote character.');
+    if (quoted) throw new Error(T('The file ends inside a quoted field. Check the quote character.'));
     if (field !== '' || row.length) endRow();
     return rows;
   }

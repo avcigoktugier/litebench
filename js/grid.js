@@ -32,14 +32,14 @@ class Grid {
     this.freeze = freeze;
     const arrow = c => { const i = sort.findIndex(s => s.name === c.name); return i < 0 ? '' : (sort[i].descending ? ' ▼' : ' ▲') + (sort.length > 1 ? i + 1 : ''); };
     const names = el('tr', {}, el('th', { class: 'num' }), this.columns.map((c, i) => {
-      const th = el('th', { scope: 'col', title: [c.type, c.pk && 'primary key', c.fk && `refers to ${c.fk}`].filter(Boolean).join(', '), 'aria-sort': arrow(c) ? (arrow(c).includes('▼') ? 'descending' : 'ascending') : undefined },
+      const th = el('th', { scope: 'col', title: [c.type, c.pk && T('primary key'), c.fk && T`refers to ${c.fk}`].filter(Boolean).join(', '), 'aria-sort': arrow(c) ? (arrow(c).includes('▼') ? 'descending' : 'ascending') : undefined },
         this.o.onSort ? button(c.name + arrow(c), e => this.o.onSort(i, e.ctrlKey || e.metaKey || e.shiftKey), { class: 'plain' + (c.pk ? ' pk' : '') }) : c.name,
-        this.o.onSummary && !c.noFilter && button('', () => this.o.onSummary(c.name), { class: 'plain summary-button', 'aria-label': `Summary of ${c.name}`, title: 'Summary of this column', 'data-column': c.name }), el('span', { class: 'resize', onpointerdown: e => this.resize(e, i) }));
+        this.o.onSummary && !c.noFilter && button('', () => this.o.onSummary(c.name), { class: 'plain summary-button', 'aria-label': T`Summary of ${c.name}`, title: T('Summary of this column'), 'data-column': c.name }), el('span', { class: 'resize', onpointerdown: e => this.resize(e, i) }));
       if (c.width) th.style.minWidth = th.style.maxWidth = c.width + 'px';
       return th;
     }));
     const boxes = this.o.onFilter && el('tr', { class: 'filters' }, el('th', { class: 'num' }), this.columns.map((c, i) => el('th', {},
-      c.noFilter ? null : el('input', { type: 'text', placeholder: 'Filter', 'aria-label': 'Filter ' + c.name, value: filters?.[c.name] || '', oninput: e => this.o.onFilter(i, e.target.value) }))));
+      c.noFilter ? null : el('input', { type: 'text', placeholder: T('Filter'), 'aria-label': T('Filter ') + c.name, value: filters?.[c.name] || '', oninput: e => this.o.onFilter(i, e.target.value) }))));
     this.head.replaceChildren(names, ...(boxes ? [boxes] : []));
   }
 
@@ -83,7 +83,7 @@ class Grid {
     td.className = v === null ? 'null' : v instanceof Uint8Array ? 'blob' : typeof v === 'string' ? '' : 'number';
     if (column.fk && v !== null) td.classList.add('link');
     if (v instanceof Uint8Array && Prefs.images && Dock.imageType(v)) { td.replaceChildren(Dock.image(v)); return td; }
-    const text = shown !== undefined ? (shown === null ? Prefs.nullText : Database.text(shown)) : v === null ? Prefs.nullText : v instanceof Uint8Array ? `BLOB, ${v.length.toLocaleString('en')} bytes` : Database.text(v);
+    const text = shown !== undefined ? (shown === null ? Prefs.nullText : Database.text(shown)) : v === null ? Prefs.nullText : v instanceof Uint8Array ? Prefs.blobText || T`BLOB, ${v.length.toLocaleString('en')} bytes` : Database.text(v);
     td.textContent = text.length > Prefs.symbolLimit ? text.slice(0, Prefs.symbolLimit) + '…' : text;
     td.removeAttribute('style');
     if (column.width) td.style.maxWidth = column.width + 'px';
@@ -171,7 +171,7 @@ class Grid {
   summary() {
     const values = this.cells().map(([r, c]) => this.value(r, c)), numbers = values.filter(v => typeof v === 'bigint' || typeof v === 'number').map(Number);
     const f = n => n.toLocaleString('en', { maximumFractionDigits: 4 }), sum = numbers.reduce((a, b) => a + b, 0);
-    return `${values.length} cells` + (numbers.length ? `, sum ${f(sum)}, average ${f(sum / numbers.length)}, min ${f(numbers.reduce((a, b) => Math.min(a, b)))}, max ${f(numbers.reduce((a, b) => Math.max(a, b)))}` : '');
+    return T`${values.length} cells` + (numbers.length ? T`, sum ${f(sum)}, average ${f(sum / numbers.length)}, min ${f(numbers.reduce((a, b) => Math.min(a, b)))}, max ${f(numbers.reduce((a, b) => Math.max(a, b)))}` : '');
   }
 
   key(e) {
@@ -193,20 +193,20 @@ class Grid {
   edit(row, col, typed = null) {
     if (!this.o.canEdit?.(col)) return;
     const v = this.value(row, col);
-    if (v instanceof Uint8Array || (typeof v === 'string' && /[\r\n]/.test(v))) { toast('Use the Edit Cell panel for this value.'); return; }
+    if (v instanceof Uint8Array || (typeof v === 'string' && /[\r\n]/.test(v))) { toast(T('Use the Edit Cell panel for this value.')); return; }
     const td = this.td(row, col), old = v === null ? '' : Database.text(v);
     let done = false;
-    const finish = (save, next) => {
+    const finish = (save, next, away = null) => {
       if (done) return;
       done = true;
       const text = input.value;
       this.fill(td, row, col); this.pin();
-      this.table.focus({ preventScroll: true });
+      if (!away || this.node.contains(away)) this.table.focus({ preventScroll: true });      // not when the user has clicked something else
       if (save && text !== old) this.o.onEdit(row, col, text);
       if (next) { this.select(row, col + next); if (this.cell?.[1] === col + next) this.edit(row, col + next); }
     };
     const input = el('input', {
-      type: 'text', value: typed ?? old, 'aria-label': this.columns[col].name, onblur: () => finish(true),
+      type: 'text', value: typed ?? old, 'aria-label': this.columns[col].name, onblur: e => finish(true, 0, e.relatedTarget),
       onkeydown: e => {
         if (e.key === 'Enter') finish(true);
         else if (e.key === 'Escape') finish(false);

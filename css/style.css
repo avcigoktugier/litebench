@@ -73,11 +73,17 @@ footer span:first-child { color: var(--ink); font-weight: 600; margin-inline-end
 .filters input { width: 100%; min-width: 74px; min-height: 28px; padding-block: 2px; font-weight: 400; font-size: 13px; }
 .grid .num { background: var(--soft); color: var(--mute); font-weight: 400; font-size: 12px; text-align: end; user-select: none; cursor: pointer; position: sticky; inset-inline-start: 0; }
 .grid .number { text-align: end; font-variant-numeric: tabular-nums; }
-.grid .null, .grid .blob { color: var(--mute); font-style: italic; }
+.grid td { color: var(--cell-color); background-color: var(--cell-back); }
+.grid .null, .grid .blob { color: var(--null-color, var(--mute)); font-style: italic; } .grid .blob { color: var(--blob-color, var(--mute)); }
+:where(.grid) td.null { background-color: var(--null-back); } :where(.grid) td.blob { background-color: var(--blob-back); }
 .grid .active { box-shadow: inset 0 0 0 2px var(--brick); }
 .grid .marked td, .grid .marked th { background: var(--pick); }
 .grid td.editing { padding: 0; } .editing input { width: 100%; min-width: 110px; min-height: 28px; border: 2px solid var(--brick); border-radius: 0; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 6px 12px; border-top: 1px solid var(--line); flex: none; }
+.browse-windows { display: flex; flex-direction: row; } .browse-windows > .browse { flex: 1 1 0; min-width: 0; min-height: 0; } .browse-windows.stacked { flex-direction: column; }
+.several > .browse { box-shadow: inset 0 3px 0 transparent; } .several > .browse.active { box-shadow: inset 0 3px 0 var(--brick); } .several > .browse + .browse { border-inline-start: 1px solid var(--line); }
+.several.stacked > .browse + .browse { border-inline-start: 0; border-top: 1px solid var(--line); } .close-window { margin-inline-start: auto; }
+.cipher-fields { display: grid; gap: 14px; }
 .foot:empty, .grid:not(:has(th + th)) { display: none; }
 .pager { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; } .pager span { padding-inline: 6px; }
 .pk { text-decoration: underline; text-decoration-color: var(--brick); text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -98,7 +104,7 @@ footer span:first-child { color: var(--ink); font-weight: 600; margin-inline-end
 .plain-table th, .plain-table td { text-align: start; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); }
 .plain-table th { font-size: 13px; color: var(--mute); font-weight: 600; }
 .sql { margin: 0; background: var(--soft); padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; border-radius: var(--r); line-height: 1.5; }
-.tok-keyword { color: var(--brick); font-weight: 600; } .tok-string { color: var(--string); } .tok-number { color: var(--number); } .tok-comment { color: var(--mute); }
+.tok-keyword { color: var(--tok-keyword, var(--brick)); font-weight: 600; } .tok-string { color: var(--tok-string, var(--string)); } .tok-number { color: var(--tok-number, var(--number)); } .tok-comment { color: var(--tok-comment, var(--mute)); }
 
 /* execute */
 .editor-tabs { display: flex; gap: 2px; padding: 6px 12px 0; overflow-x: auto; flex: none; }
@@ -136,7 +142,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 20px; margin: 0 0 
 header button[aria-expanded=true] { border-color: #8d867c; }
 .wide-gap { gap: 6px 22px; }
 .inline { display: flex; align-items: center; gap: 6px; }
-#anywhere { width: 150px; }
+.anywhere { width: 150px; }
 .goto { width: 78px; }
 .range { font-size: 13px; font-variant-numeric: tabular-nums; }
 .find-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 12px; background: var(--soft); border-bottom: 1px solid var(--line); flex: none; }
@@ -339,3 +345,13 @@ nav button:not([aria-selected=true]) { color: var(--mute); } nav button:not([ari
 }
 /* the window buttons take 140 px of the header, so the search box becomes an icon earlier than in a browser */
 @media (max-width: 1430px) { .desktop #openPalette { font-size: 0; gap: 0; } .desktop #openPalette::after { display: none; } }
+
+/* settings of the SQL editor: long lines wrapped, the result beside the SQL */
+.wrap-sql .editor > :not(.words) { white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: scroll; }
+@media (min-width: 861px) {
+  .sql-beside .execute { display: grid; grid-template: auto auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); }
+  .sql-beside .execute > * { grid-column: 1 / -1; }
+  .sql-beside .execute > .editor { grid-area: 4 / 1 / 6 / 2; height: auto; resize: none; } .sql-beside .execute > .message { grid-area: 4 / 2; } .sql-beside .execute > .grid-wrap { grid-area: 5 / 2; } .sql-beside .execute > .foot { grid-area: 6 / 1 / 7 / -1; }
+}
+
+.colors-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 16px; max-height: none; }

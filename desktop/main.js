@@ -86,6 +86,25 @@ ipcMain.handle('write', async (_, file, bytes) => {
   try { await fs.promises.writeFile(temp, Buffer.from(bytes)); await fs.promises.rename(temp, file); }
   catch (e) { await fs.promises.rm(temp, { force: true }); throw e; }
 });
+/**
+ * One value of a database, opened in the program that the system uses for such files. It is written to a folder of its own.
+ * Only kinds of files that cannot run as a program are allowed: a database from somebody else could contain anything.
+ */
+const CELL_TYPES = ['txt', 'json', 'xml', 'png', 'jpeg', 'gif', 'webp', 'bmp', 'pdf'];
+const cells = new Set();
+ipcMain.handle('open-cell', async (_, name, bytes) => {
+  const type = path.extname(name).slice(1).toLowerCase();
+  if (!CELL_TYPES.includes(type)) throw new Error('This kind of value cannot be opened in another program. Save it as a file instead.');
+  const file = path.join(await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'litebench-')), `value.${type}`);
+  await fs.promises.writeFile(file, Buffer.from(bytes));
+  cells.add(file);
+  const problem = await shell.openPath(file);
+  if (problem) throw new Error(problem);
+  return file;
+});
+ipcMain.handle('read-cell', (_, file) => { if (!cells.has(file)) throw new Error('This file was not chosen in LiteBench.'); return fs.promises.readFile(file); });
+app.on('quit', () => { for (const file of cells) try { fs.rmSync(path.dirname(file), { recursive: true, force: true }); } catch { /* still open in the other program */ } });
+
 ipcMain.on('ready', () => { pageReady = true; waiting.splice(0).forEach(f => win.webContents.send('open', f)); });
 
 if (!app.requestSingleInstanceLock()) app.quit();
