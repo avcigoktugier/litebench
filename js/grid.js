@@ -33,7 +33,8 @@ class Grid {
     const arrow = c => { const i = sort.findIndex(s => s.name === c.name); return i < 0 ? '' : (sort[i].descending ? ' ▼' : ' ▲') + (sort.length > 1 ? i + 1 : ''); };
     const names = el('tr', {}, el('th', { class: 'num' }), this.columns.map((c, i) => {
       const th = el('th', { scope: 'col', title: [c.type, c.pk && 'primary key', c.fk && `refers to ${c.fk}`].filter(Boolean).join(', '), 'aria-sort': arrow(c) ? (arrow(c).includes('▼') ? 'descending' : 'ascending') : undefined },
-        this.o.onSort ? button(c.name + arrow(c), e => this.o.onSort(i, e.ctrlKey || e.metaKey || e.shiftKey), { class: 'plain' + (c.pk ? ' pk' : '') }) : c.name, el('span', { class: 'resize', onpointerdown: e => this.resize(e, i) }));
+        this.o.onSort ? button(c.name + arrow(c), e => this.o.onSort(i, e.ctrlKey || e.metaKey || e.shiftKey), { class: 'plain' + (c.pk ? ' pk' : '') }) : c.name,
+        this.o.onSummary && !c.noFilter && button('', () => this.o.onSummary(c.name), { class: 'plain summary-button', 'aria-label': `Summary of ${c.name}`, title: 'Summary of this column', 'data-column': c.name }), el('span', { class: 'resize', onpointerdown: e => this.resize(e, i) }));
       if (c.width) th.style.minWidth = th.style.maxWidth = c.width + 'px';
       return th;
     }));

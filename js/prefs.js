@@ -14,6 +14,7 @@ const Prefs = {
   apply() {
     const root = document.documentElement;
     if (Prefs.theme) root.dataset.theme = Prefs.theme; else delete root.dataset.theme;
+    Look.update();
     root.style.setProperty('--grid-size', Prefs.gridSize + 'px');
     root.style.setProperty('--editor-size', Prefs.editorSize + 'px');
     root.style.setProperty('--tab-size', Prefs.tabSize);

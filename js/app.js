@@ -7,19 +7,21 @@ const App = {
     Prefs.load();
     try { App.SQL = await initSqlJs({ useOldExtensionFunctions: false }); }
     catch (e) { $('#view').replaceChildren(el('p', { class: 'empty' }, 'SQLite could not be started in this browser: ' + e.message)); return; }
-    App.db = App.sample();
-    Prefs.setUp(App.db);
+    if (!await Session.restore()) { App.db = App.sample(); Prefs.setUp(App.db); }
     App.views.forEach(v => v.build());
     Dock.init();
     $('#toolbar').append(
-      menu('Database', [['New database', () => App.replace(() => new Database(App.SQL))], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
-        ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Preferences', () => Prefs.dialog()], ['Keyboard shortcuts', () => App.help()]]),
+      menu('Database', [['New database', () => Templates.dialog()], ['Sample library database', () => App.replace(App.sample)], ['Open read-only', async () => { const f = await Files.pickDatabase(); if (f) App.openFile(f, true); }], ['Recent files', () => Recent.dialog()], ['Save As', () => App.saveAs()],
+        null, ['Attach database', () => App.attachDialog()], ['Detach database', () => App.detachDialog()], ['Encryption', () => App.encryptionDialog()], ['Compact', () => Pragmas.compact()], null, ['Open project', () => Files.openProject()], ['Save project', () => Files.saveProject()], ['Load exercise set', () => PracticeDesk.pick()], null, ['Preferences', () => Prefs.dialog()], ['Forget saved session', () => Session.forget()], null, ['Keyboard shortcuts', () => App.help()], ['Welcome', () => Welcome.dialog()], ['Take the tour', () => Welcome.tour()]]),
       button('Open', () => App.openDialog()),
-      App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }),
-      App.revertButton = button('Revert Changes', () => App.revert()),
-      App.undoButton = button('Undo', () => App.undo()), App.redoButton = button('Redo', () => App.redo()),
       menu('Import', [['CSV, Excel or JSON file', () => Files.importTable()], ['Rows from clipboard', () => Files.importClipboard()], ['SQL file', () => Files.importSql()]]),
-      menu('Export', [['Database file (.db)', () => App.exportDatabase()], ['Database as SQL', () => Files.exportSql()], ['Tables as CSV', () => Files.exportTables('csv')], ['Tables as Excel', () => Files.exportTables('xlsx')], ['Tables as JSON', () => Files.exportTables('json')]]));
+      menu('Export', [['Database file (.db)', () => App.exportDatabase()], ['Database as SQL', () => Files.exportSql()], ['Tables as CSV', () => Files.exportTables('csv')], ['Tables as Excel', () => Files.exportTables('xlsx')], ['Tables as JSON', () => Files.exportTables('json')]]),
+      // The changes stand together at the end, with Write Changes as the main action of the program.
+      App.undoButton = button('Undo', () => App.undo(), { class: 'icon undo group' }), App.redoButton = button('Redo', () => App.redo(), { class: 'icon redo' }),
+      App.revertButton = button('Revert Changes', () => App.revert()),
+      App.writeButton = button('Write Changes', () => App.write(), { title: 'Ctrl+S' }));
+    Palette.start();
+    Look.start();
     $('#tabs').append(...App.views.map(v => v.tabButton = button(v.title, () => App.show(v), { role: 'tab' })));
 
     addEventListener('beforeunload', e => { if (App.dirty) e.preventDefault(); });
@@ -39,18 +41,22 @@ const App = {
         if (/\.(csv|tsv|xlsx|json)$/i.test(f.name)) await Files.importFile(f);
         else if (/\.sql$/i.test(f.name)) await Files.runSqlFile(f);
         else if (/\.lbproj$/i.test(f.name)) await Files.openProject(f);
+        else if (/\.lb(set|result)$/i.test(f.name)) await PracticeDesk.load(f);
         else await App.openFile({ ...f, handle: null });
       }
     });
     App.attached();
+    Structure.selected = { type: 'table', name: 'books' };       // the first table of the sample, activity, is empty
     App.show(Structure);
+    Session.show();
+    Welcome.maybeShow(!!Session.bar);
   },
 
   sample() {
     const db = new Database(App.SQL, null, Sample.name);
     db.importSql(Sample.sql);
     db.commit();
-    db.unsaved = false; db.log.length = 0;
+    db.unsaved = false; db.log.length = 0; db.untouched = db.fingerprint();
     return db;
   },
 
@@ -79,6 +85,7 @@ const App = {
   },
 
   status() {
+    Session.touch();
     const { db } = App, objects = db.objects();
     App.writeButton.disabled = !App.dirty || db.readOnly;
     App.writeButton.className = App.dirty ? 'accent' : '';
@@ -89,7 +96,7 @@ const App = {
     document.title = `${App.dirty ? '• ' : ''}${db.name} - LiteBench`;
     $('#status').replaceChildren(...[
       db.pending ? `Changes pending (${db.merged ? 'more than ' : ''}${db.steps.length})` : db.unsaved ? 'Not saved to a file yet' : 'No pending changes',
-      `${objects.filter(o => o.type === 'table' && o.kind !== 'shadow').length} tables`, ...(db.attached.length ? [`Attached: ${db.attached.map(a => a.schema).join(', ')}`] : []), ...(App.password ? ['Encrypted'] : []),
+      (n => `${n} ${n === 1 ? 'table' : 'tables'}`)(objects.filter(o => o.type === 'table' && o.kind !== 'shadow').length), ...(db.attached.length ? [`Attached: ${db.attached.map(a => a.schema).join(', ')}`] : []), ...(App.password ? ['Encrypted'] : []),
       `Foreign keys ${db.pragma('foreign_keys') ? 'on' : 'off'}`, db.pragma('encoding'), `SQLite ${db.value('SELECT sqlite_version()')}`
     ].map(t => el('span', {}, String(t))));
   },
@@ -211,8 +218,8 @@ const App = {
   },
 
   help() {
-    dialog('Keyboard shortcuts', plainTable(['Keys', 'Action'], [['Ctrl+S', 'Write changes'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo (outside text fields)'], ['Alt+1 to Alt+6', 'Change tab'], ['Ctrl+Enter or F5', 'Execute SQL'], ['Shift+F5', 'Execute the current statement'], ['Ctrl+Space', 'Suggest words'], ['Ctrl+/', 'Comment or uncomment lines'], ['Ctrl+F, F3', 'Find, find next'],
-      ['Arrows, Shift+arrows', 'Move, select cells'], ['Enter or typing', 'Edit the cell'], ['Delete', 'Set cells to NULL'], ['Ctrl+C, Ctrl+V', 'Copy and paste cells, also from Excel'], ['Ctrl+click on a foreign key', 'Go to the row it refers to'], ['Ctrl+click on a title', 'Sort by several columns']]), { ok: 'Done' });
+    dialog('Keyboard shortcuts', plainTable(['Keys', 'Action'], [['Ctrl+K', 'Search commands, tables and exercises'], ['Ctrl+S', 'Write changes'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo (outside text fields)'], ['Alt+1 to Alt+6', 'Change tab'], ['Ctrl+Enter or F5', 'Execute SQL'], ['Shift+F5', 'Execute the current statement'], ['Ctrl+Space', 'Suggest words'], ['Ctrl+/', 'Comment or uncomment lines'], ['Ctrl+F, F3', 'Find, find next'],
+      ['Arrows, Shift+arrows', 'Move, select cells'], ['Enter or typing', 'Edit the cell'], ['F4', 'Edit the record in a form'], ['Delete', 'Set cells to NULL'], ['Ctrl+C, Ctrl+V', 'Copy and paste cells, also from Excel'], ['Ctrl+click on a foreign key', 'Go to the row it refers to'], ['Ctrl+click on a title', 'Sort by several columns'], ...(window.desktop ? Desktop.KEYS : [])]), { ok: 'Done' });
   }
 };
 App.start();

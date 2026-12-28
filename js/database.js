@@ -89,6 +89,7 @@ class Database {
   }
 
   step(fn, label) {
+    fn = Database.recorder?.(this, fn) || fn;           // session.js notes what fn does
     const wasPending = this.pending;
     this.beginPending();
     if (this.steps.length >= 200) {                      // SQLite slows down with very many savepoints
@@ -256,8 +257,23 @@ class Database {
     return /REAL|FLOA|DOUB/.test(t) ? 'REAL' : 'NUMERIC';
   }
 
+  /** Small letters, with the four Turkish forms of i as one letter. Accents stay, unlike in fold(). */
+  static lower(v) { return String(v).replace(/[ıIİ]/g, 'i').toLowerCase(); }
+
+  /**
+   * A GLOB pattern for "contains text, in capitals or not". LIKE knows only the capitals of English: for it ö and Ö differ.
+   * GLOB is a part of SQLite, so a filter saved as a view also works in other programs.
+   */
+  static containsPattern(text) {
+    return '*' + [...text].map(c => {
+      if (/[iıIİ]/.test(c)) return '[iıIİ]';
+      const forms = [...new Set([c, c.toLowerCase(), c.toUpperCase()])].filter(f => [...f].length === 1);
+      return forms.length > 1 || '*?['.includes(c) ? `[${forms.join('')}]` : c;
+    }).join('') + '*';
+  }
+
   /** Turns the text of a filter box into SQL:  >5   <>x   10~20   =NULL   abc (contains) */
-  static filter(column, text) {
+  static filter(column, text, matchCase = false) {
     const name = SqlText.ident(column.name);
     const bind = v => Database.affinity(column.type) === 'BLOB' && v.trim() !== '' && !isNaN(v) ? Number(v) : v;
     let m;
@@ -265,6 +281,7 @@ class Database {
     if ((m = text.match(/^\/(.+)\/$/))) { new RegExp(m[1], 'u'); return { sql: `${name} REGEXP ?`, params: [m[1]] }; }
     if ((m = text.match(/^(>=|<=|<>|!=|=|>|<)\s*([\s\S]*)$/))) return { sql: `${name} ${m[1]} ?`, params: [bind(m[2])] };
     if ((m = text.match(/^\s*(-?[\d.]+(?:-[\d-]+)?)\s*~\s*(-?[\d.]+(?:-[\d-]+)?)\s*$/))) return { sql: `${name} BETWEEN ? AND ?`, params: [bind(m[1]), bind(m[2])] };
+    if (!matchCase && /[iıIİ]|[^\x00-\x7f]/.test(text)) return { sql: `${name} GLOB ?`, params: [Database.containsPattern(text)] };
     return { sql: `${name} LIKE ? ESCAPE '\\'`, params: ['%' + text.replace(/[\\%_]/g, '\\$&') + '%'] };
   }
 
@@ -282,14 +299,14 @@ class Database {
       return { '>=': c >= 0, '<=': c <= 0, '<>': c !== 0, '!=': c !== 0, '=': c === 0, '>': c > 0, '<': c < 0 }[m[1]];
     }
     if ((m = text.match(/^\s*(-?[\d.-]+)\s*~\s*(-?[\d.-]+)\s*$/))) return compare(m[1]) >= 0 && compare(m[2]) <= 0;
-    return s.toLowerCase().includes(text.toLowerCase());
+    return Database.lower(s).includes(Database.lower(text));
   }
 
   /** WHERE and ORDER BY of a filtered, sorted table. sort: [{name, descending}] */
-  static conditions(info, { filters = {}, anywhere = '', sort = [] }) {
-    const active = info.columns.filter(c => filters[c.name]).map(c => Database.filter(c, filters[c.name]));
+  static conditions(info, { filters = {}, anywhere = '', sort = [], matchCase = false }) {
+    const active = info.columns.filter(c => filters[c.name]).map(c => Database.filter(c, filters[c.name], matchCase));
     if (anywhere) {
-      const all = info.columns.map(c => Database.filter(c, anywhere));
+      const all = info.columns.map(c => Database.filter(c, anywhere, matchCase));
       active.push({ sql: '(' + all.map(f => f.sql).join(' OR ') + ')', params: all.flatMap(f => f.params) });
     }
     return {
@@ -306,7 +323,7 @@ class Database {
     const { limit = 200, offset = 0, display = {}, viewKey = null } = options;
     const info = this.describe(table);
     if (viewKey && info.kind === 'view') { info.key = [SqlText.ident(viewKey)]; info.editable = !this.readOnly; }
-    const { where, params, order } = Database.conditions(info, options);
+    const { where, params, order } = Database.conditions(info, { ...options, matchCase: !this.value("SELECT 'a' LIKE 'A'") });   // PRAGMA case_sensitive_like
     const from = ` FROM ${Database.table(table)}${where}`;
     const total = Number(this.query('SELECT count(*)' + from, params, { log: false }).rows[0][0]);
     const names = info.columns.map(c => SqlText.ident(c.name));

@@ -4,6 +4,7 @@ const SqlText = require('../js/sqltext.js'), Csv = require('../js/csv.js'), Data
 const Cipher = require('../js/cipher.js'), Analysis = require('../js/analysis.js');
 const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const Sample = require('../js/sample.js');
+const Practice = require('../js/practice.js');
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 const script = (db, sql) => SqlText.splitStatements(sql).map(s => db.execute(s));
@@ -112,6 +113,18 @@ test('filters', () => {
   assert.equal(names('score', '=NULL'), '100%');
   assert.equal(names('score', '<>NULL'), 'Ada,Ece');
   assert.equal(names('name', "' OR 1=1 --"), '');
+});
+test('filters ignore capitals in Turkish too, also in a saved view', () => {
+  const db = empty();
+  script(db, `CREATE TABLE k (ad TEXT); INSERT INTO k VALUES ('Şeker'),('İzmir'),('ISPARTA'),('çay'),('i*b'),('i[b'),('i?b'),('ıi]x')`);
+  const count = (ad, more = {}) => db.browse('k', { filters: { ad }, ...more }).total;
+  for (const t of ['şeker', 'ŞEKER', 'izmir', 'İZMİR', 'ısparta', 'isparta', 'Çay', 'i*b', 'i[b', 'i?b', 'İİ]X']) assert.equal(count(t), 1, t);
+  for (const t of ['çay*', 'ş?ker', '[ş]']) assert.equal(count(t), 0, t);           // these signs have no special meaning
+  assert.equal(count('seker'), 0);                                                 // accents still count
+  assert.equal(db.browse('k', { anywhere: 'İZM' }).total, 1);
+  assert.ok(Database.matches('izmir', 'İZMİR') && Database.matches('ŞEK', 'şeker') && !Database.matches('sek', 'şeker'));
+  db.commit(); db.execute(SqlText.splitStatements('PRAGMA case_sensitive_like = 1')[0]);
+  assert.equal(count('şeker'), 0); assert.equal(count('Şeker'), 1);
 });
 test('sorting, paging and total', () => {
   const db = people(), page = db.browse('p', { sort: [{ name: 'id', descending: true }], limit: 2, offset: 1 });
@@ -356,6 +369,43 @@ test('sample rows respect the rules of the table', () => {
   assert.equal(db.query('PRAGMA foreign_key_check').rows.length, 0); db.commit();
   const e = empty(); script(e, 'CREATE TABLE a(id INTEGER PRIMARY KEY); CREATE TABLE b(a INTEGER NOT NULL REFERENCES a(id))');
   assert.throws(() => Analysis.addSampleRows(e, 'b', 1), /Fill the table a first/);
+});
+test('practice: every solution is accepted and leaves the data as it was', async () => {
+  const dbs = Practice.databases(SQL), before = dbs.map(db => JSON.stringify(Practice.state(db).map(t => t.map(Practice.key))));
+  for (const e of Practice.EXERCISES) {
+    assert.equal((await Practice.check(dbs, e, e.solution)).message, 'Right!', e.id);
+    if (e.change) continue;
+    for (const db of dbs) {
+      const { rows } = db.query(e.solution);
+      assert.ok(rows.length && rows[0].length === e.columns.length, e.id);
+      if (e.ordered !== undefined) assert.equal(new Set(rows.map(r => r[e.ordered])).size, rows.length, e.id);      // otherwise two orders would be right
+    }
+  }
+  assert.deepEqual(dbs.map(db => JSON.stringify(Practice.state(db).map(t => t.map(Practice.key)))), before);
+  assert.equal(new Set(Practice.EXERCISES.map(e => e.id)).size, Practice.EXERCISES.length);
+});
+test('practice: other right answers are accepted, wrong ones are explained', async () => {
+  const dbs = Practice.databases(SQL), check = async (id, sql) => (await Practice.check(dbs, Practice.EXERCISES.find(e => e.id === id), sql)).message;
+  assert.equal(await check('never-lent', 'SELECT title AS x FROM books WHERE id NOT IN (SELECT book_id FROM loans) ORDER BY 1 DESC;'), 'Right!');
+  assert.equal(await check('top-member', 'WITH c AS (SELECT member_id, count(*) n FROM loans GROUP BY 1) SELECT name, n FROM c JOIN members ON id = member_id WHERE n = (SELECT max(n) FROM c)'), 'Right!');
+  assert.equal(await check('add-author', "INSERT INTO authors VALUES (777, 'Elif Şafak', 'Türkiye', 1971)"), 'Right!');
+  assert.match(await check('never-lent', "SELECT 'Frankenstein'"), /other rows/);
+  assert.match(await check('the-titles', "SELECT title FROM books WHERE title LIKE 'The%'"), /other rows/);
+  assert.match(await check('all-books', 'SELECT year, title FROM books'), /columns are in another order/);
+  assert.match(await check('all-books', 'SELECT title FROM books'), /1 column, but it should have 2/);
+  assert.match(await check('all-books', 'SELECT title, year FROM books LIMIT 3'), /3 rows, but it should have 31/);
+  assert.match(await check('all-books', 'SELECT title, copies FROM books'), /should be different/);
+  assert.match(await check('oldest', 'SELECT * FROM (SELECT title, year FROM books ORDER BY year LIMIT 5) ORDER BY year DESC'), /not sorted/);
+  assert.match(await check('delete-loans', 'DELETE FROM loans'), /loans has 0 rows/);
+  assert.match(await check('more-copies', 'UPDATE books SET copies = copies + 1'), /table books/);
+});
+test('practice: answers that are not allowed change nothing', async () => {
+  const dbs = Practice.databases(SQL), e = id => Practice.EXERCISES.find(x => x.id === id);
+  for (const [id, sql] of [['all-books', ''], ['all-books', 'DELETE FROM loans'], ['all-books', 'WITH x AS (SELECT 1) DELETE FROM loans'], ['all-books', 'SELECT 1; SELECT 2'], ['more-copies', 'DROP TABLE loans'], ['more-copies', 'PRAGMA foreign_keys = 0'], ['more-copies', 'SELECT 1']])
+    assert.equal((await Practice.check(dbs, e(id), sql)).ok, false, sql);
+  await assert.rejects(Practice.check(dbs, e('all-books'), 'SELECT titel FROM books'), /no such column/);
+  await assert.rejects(Practice.check(dbs, e('more-copies'), 'DELETE FROM loans; UPDATE books SET copies = -1'), /CHECK/);
+  assert.equal(dbs[0].value('SELECT count(*) FROM loans'), 420n); assert.ok(!dbs.some(db => db.pending));
 });
 test('errors are explained', () => {
   const db = people();

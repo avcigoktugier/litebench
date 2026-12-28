@@ -65,15 +65,17 @@ function dialog(title, body, { ok = 'OK', onOk = () => {}, danger = false, wide 
 }
 const confirmDialog = (title, text, ok, danger = true) => dialog(title, el('p', {}, text), { ok, danger });
 
-/** A button that opens a list of actions: items = [[label, action], ...] */
+/** A button that opens a list of actions: items = [[label, action], ...], null draws a line between groups */
 function menu(label, items) {
   const list = el('div', { class: 'menu-list', role: 'menu', hidden: true },
-    items.map(([text, action]) => button(text, () => { close(); action(); }, { role: 'menuitem' })));
+    items.map(item => { if (!item) return el('hr'); const [text, action] = item; return button(text, () => { close(); action(); }, { role: 'menuitem' }); }));
   const close = () => { list.hidden = true; opener.setAttribute('aria-expanded', 'false'); };
   const opener = button(label, () => {
     const open = list.hidden;
     document.querySelectorAll('.menu-list').forEach(m => { m.hidden = true; });
     list.hidden = !open;
+    list.classList.remove('flip');
+    list.classList.toggle('flip', open && list.getBoundingClientRect().right > document.documentElement.clientWidth);      // no room to the right
     opener.setAttribute('aria-expanded', String(open));
     if (open) list.firstChild.focus();
   }, { 'aria-haspopup': 'menu', 'aria-expanded': 'false', class: 'menu-button' });

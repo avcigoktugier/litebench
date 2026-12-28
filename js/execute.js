@@ -8,7 +8,7 @@ const Execute = {
     this.colors = el('pre', { class: 'colors', 'aria-hidden': 'true' });
     this.words = el('div', { class: 'words', role: 'listbox', hidden: true });
     this.input = el('textarea', { id: 'sql', spellcheck: false, wrap: 'off', 'aria-label': 'SQL', autocapitalize: 'off',
-      oninput: () => { this.editor.text = this.input.value; this.paint(); this.suggest(); }, onscroll: () => { this.sync(); this.words.hidden = true; }, onblur: () => setTimeout(() => { this.words.hidden = true; }, 150),
+      oninput: () => { this.editor.text = this.input.value; this.keepSoon(); this.paint(); this.suggest(); }, onscroll: () => { this.sync(); this.words.hidden = true; }, onblur: () => setTimeout(() => { this.words.hidden = true; }, 150),
       onclick: () => { this.words.hidden = true; }, onkeydown: e => this.key(e) });
     this.message = el('div', { class: 'message', role: 'status' });
     this.range = el('span', { class: 'range' });
@@ -27,7 +27,8 @@ const Execute = {
         menu('File', [['Open SQL file', () => this.openFile()], ['Save SQL file', () => Files.saveSafely(this.editor.name.replace(/\.sql$/i, '') + '.sql', this.editor.text)], ['Rename editor', () => this.rename()], ['Print SQL', () => printNode(this.editor.name, el('pre', {}, this.editor.text))]]),
         menu('Results', [['Export as CSV', () => this.exportResult('csv')], ['Export as Excel', () => this.exportResult('xlsx')], ['Export as JSON', () => this.exportResult('json')], ['Copy with column names', () => copyText(this.grid.selectionText('names'))], ['Save query as view', () => this.saveView()], ['Print results', () => { const r = this.editor.result; if (r) printNode(this.editor.name, plainTable(r.columns, r.rows)); }]])),
       this.bar, this.find.node, el('div', { class: 'editor' }, this.colors, this.input, this.words), this.message, this.grid.node, this.foot);
-    this.add('SQL 1', Execute.EXAMPLE);
+    addEventListener('pagehide', () => this.keep());
+    if (!this.restore()) this.add('SQL 1', Execute.EXAMPLE);
   },
   EXAMPLE: `-- The five most borrowed books
 SELECT b.title, a.name AS author, count(*) AS loans
@@ -39,6 +40,22 @@ ORDER BY loans DESC
 LIMIT 5;
 `,
 
+  // The text of the editors survives a reload. It stays in this browser, like the preferences.
+  keep() {
+    clearTimeout(this.timer);
+    try { localStorage.setItem('litebench-sql', JSON.stringify({ active: this.active, editors: this.editors.map(({ name, text }) => ({ name, text })) })); } catch { /* storage is blocked or full */ }
+  },
+  keepSoon() { clearTimeout(this.timer); this.timer = setTimeout(() => this.keep(), 400); },
+  restore() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('litebench-sql'));
+      if (!saved?.editors?.length) return false;
+      this.editors = saved.editors.map(e => ({ name: String(e.name), text: String(e.text), message: null, result: null, offset: 0 }));
+      this.open(this.editors[saved.active] ? saved.active : 0);
+      return true;
+    } catch { this.editors = []; return false; }
+  },
+
   get editor() { return this.editors[this.active]; },
   add(name, text = '') { this.editors.push({ name, text, message: null, result: null, offset: 0 }); this.open(this.editors.length - 1); },
 
@@ -49,6 +66,7 @@ LIMIT 5;
       this.editors.length > 1 ? button('×', () => this.close(n), { class: 'plain', 'aria-label': `Close ${e.name}` }) : null)),
       button('+', () => this.add(`SQL ${Math.max(0, ...this.editors.map(e => +e.name.match(/^SQL (\d+)$/)?.[1] || 0)) + 1}`), { class: 'plain', 'aria-label': 'New editor' }));
     this.input.value = this.editor.text;
+    this.keep();
     this.paint();
     this.showResult();
   },

@@ -7,8 +7,8 @@ const Dock = {
   init() {
     Dock.body = el('div', { class: 'dock-body' });
     Dock.tabs = el('div', { class: 'dock-tabs', role: 'tablist', 'aria-label': 'Side panel' },
-      [['cell', 'Edit Cell'], ['plot', 'Plot'], ['log', 'SQL Log'], ['schema', 'Schema'], ['history', 'History']].map(([id, label]) =>
-        button(label, () => Dock.show(id), { role: 'tab', id: 'dock-' + id })));
+      [['cell', 'Edit Cell'], ['plot', 'Plot'], ['log', 'SQL Log'], ['schema', 'Schema'], ['history', 'History'], ['summary', 'Summary']].map(([id, label]) =>
+        button(label, () => { Look.setPanel(true); Dock.show(id); }, { role: 'tab', id: 'dock-' + id })));
     $('#dock').replaceChildren(Dock.tabs, Dock.body);
     new ResizeObserver(() => { if (Dock.current === 'plot') Dock.draw(); }).observe($('#dock'));
     Dock.show('cell');
@@ -17,13 +17,13 @@ const Dock = {
   show(id) {
     Dock.current = id;
     for (const b of Dock.tabs.children) b.setAttribute('aria-selected', String(b.id === 'dock-' + id));
-    Dock.body.replaceChildren(...{ cell: Dock.cellView, plot: Dock.plotView, log: Dock.logView, schema: Dock.schemaView, history: Dock.historyView }[id]());
+    Dock.body.replaceChildren(...{ cell: Dock.cellView, plot: Dock.plotView, log: Dock.logView, schema: Dock.schemaView, history: Dock.historyView, summary: Summary.view }[id]());
     if (id === 'plot') Dock.draw();
   },
 
   setCell(cell) { Dock.cell = cell; if (Dock.current === 'cell') Dock.show('cell'); },
   /** all() reads every row, for "Plot all rows" */
-  setData(columns, rows, all = null) { Dock.data = { columns, rows, all }; if (Dock.current === 'plot') Dock.show('plot'); },
+  setData(columns, rows, all = null) { Dock.data = { columns, rows, all }; if (['plot', 'summary'].includes(Dock.current)) Dock.show(Dock.current); },
 
   // ---------------------------------------------------------------- Edit Cell
 
