@@ -1,7 +1,8 @@
 # LiteBench
 
-A clone of **DB Browser for SQLite** as a web application, with a set of tools that the original does not have.
-Everything runs in the browser: there is no server, no installation and no account, and a database never leaves the computer.
+A clone of **DB Browser for SQLite**, with a set of tools that the original does not have. It is a Windows program,
+and the same code also opens in a browser. There is no server and no account, and a database never leaves the computer.
+The interface is in English and Turkish.
 
 **Course:** ____  **Team:** ____, ____, ____, ____, ____
 
@@ -9,10 +10,11 @@ Everything runs in the browser: there is no server, no installation and no accou
 
 ## Start
 
-Open `LiteBench.html` in a current browser (tested in Chrome). It is one file that contains everything.
+For the Windows program see [Desktop program](#desktop-program). To try it without installing anything,
+open `LiteBench.html` in a current browser (tested in Chrome). It is one file that contains everything.
 It starts with a sample database, a small university library. Its members and loans are invented.
 
-To work on the source code, extract the whole zip and open `index.html`. After a change, `python tools/bundle.py`
+To work on the source code, open `index.html`. After a change, `python tools/bundle.py`
 builds `LiteBench.html` again.
 
 A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavuzu.pdf](docs/LiteBench-kullanim-kilavuzu.pdf) (Turkish).
