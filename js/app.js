@@ -43,6 +43,7 @@ const App = {
       }
     });
     App.attached();
+    Structure.selected = { type: 'table', name: 'books' };       // the first table of the sample, activity, is empty
     App.show(Structure);
   },
 

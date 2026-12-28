@@ -34,6 +34,7 @@ A step-by-step user guide with screenshots is in [docs/LiteBench-kullanim-kilavu
 | **History** | Lists every action since the last write. A click goes back or forward to that point |
 | **Explained errors** | `no such column: titel. Did you mean title?` |
 | **Own SQL functions** | Written in JavaScript, usable in every query |
+| **SQL practice** | 20 exercises from the first SELECT to window functions, checked automatically, with hints and saved progress |
 | **Rows that refer to this** | From a row to all rows in other tables that point to it |
 
 ## What it shares with the original
@@ -48,13 +49,13 @@ The list was made from the menus and dialogs in the source code of DB Browser fo
 | Structure | Create, modify and delete tables, indexes, views and triggers. *Modify table* changes order, types, names and all constraints. Row counts, copy CREATE, print |
 | Browse Data | Filters per column and over all columns, sorting by several columns, find and replace, display formats, conditional formats, hide and freeze columns, rowid, go to row, copy and paste blocks, duplicate, save filter as view, view editing, text encodings |
 | Edit Cell | Text, JSON, XML, binary, picture and SQL expression; formatting, load, save, print |
-| Execute SQL | Editors in tabs, suggestions, find and replace, comment, stop, query plan, save as view, export and print results |
+| Execute SQL | Editors in tabs, suggestions, text kept after a reload, find and replace, comment, stop, query plan, save as view, export and print results |
 | Pragmas | All 19 settings, integrity, quick and foreign-key check, analyze, optimize, compact |
 | Import, export | CSV with separator, quote, encoding, conflict and empty-value options; clipboard; SQL and CSV and JSON export with options |
 | Side panel | Edit Cell, Plot with several series, SQL Log, Schema to click or drag into the editor |
 | Preferences | Theme, fonts, NULL text, page size, suggestions, SQL on opening, import and export of settings |
 
-Filters: `text` contains, `=x`, `<>x`, `>5`, `<=5`, `10~20` range, `=NULL`, `<>NULL`, `/regular expression/`.
+Filters: `text` contains (capitals do not matter, `ö` finds `Ö`), `=x`, `<>x`, `>5`, `<=5`, `10~20` range, `=NULL`, `<>NULL`, `/regular expression/`.
 All keys are listed under *Database, Keyboard shortcuts*.
 
 ### Not included, and why
@@ -81,6 +82,7 @@ Plain HTML, CSS and JavaScript, without a framework. The SQLite engine is the re
  ------------------------------------------------ nothing below uses the screen
  js/database.js                the model: every operation on a database
  js/analysis.js                compare, data quality, search, index advice, sample rows, documentation
+ js/practice.js                the SQL exercises and how answers are checked
  js/ddl.js                     reads and writes CREATE TABLE
  js/cipher.js                  the SQLCipher file format
  js/xlsx.js  csv.js  sqltext.js    Excel, CSV, SQL as text
@@ -100,11 +102,14 @@ Decisions worth knowing:
 6. **Values are bound as parameters** and names are always quoted. Text from a database is never inserted as HTML.
 7. **Integers are read as BigInt.** A JavaScript number loses digits above 2^53, SQLite has 64 bits.
 
+8. **Practice answers are tried on two databases.** The result of an answer is compared with the result of a right one, not with its text,
+   so every correct query counts. The second database has other rows, which catches answers with values copied from the screen.
+
 ## Tests
 
 ```
-node tests/run.js            43 tests of the model
-python tests/browser.py      51 steps through the real page
+node tests/run.js            47 tests of the model
+python tests/browser.py      55 steps through the real page
 pip install playwright openpyxl sqlcipher3-binary     and     playwright install chromium
 ```
 

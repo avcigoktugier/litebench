@@ -1,7 +1,7 @@
 /* runner.js - runs a SELECT in a second thread, on a copy of the database, so that it can be stopped.
    Used when nothing is pending; otherwise the query runs in the page itself. */
 const Runner = {
-  worker: null, sent: null,
+  worker: null, sent: null, busy: false,
 
   canRun({ sql, keyword }, db) {
     if (!['SELECT', 'WITH', 'VALUES'].includes(keyword) || db.pending || db.attached.length || db.readOnly || !window.Worker) return false;
@@ -29,7 +29,12 @@ const Runner = {
       } catch (e) { postMessage({ error: e.message }); }
     };`,
 
-  run(sql, db, limit) {
+  async run(sql, db, limit) {
+    if (Runner.busy) throw new Error('Another query is still running. Stop it first.');
+    Runner.busy = true;
+    try { return await Runner.send(sql, db, limit); } finally { Runner.busy = false; }
+  },
+  send(sql, db, limit) {
     if (!Runner.worker) {
       const url = URL.createObjectURL(new Blob([Runner.code()], { type: 'text/javascript' }));
       Runner.worker = new Worker(url);
