@@ -1,6 +1,7 @@
 """Small building blocks for the screens. Everything a screen needs more than once is here, so that all screens look alike."""
 import re
 import sqlite3
+from html import escape
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QKeySequence, QSyntaxHighlighter, QTextCharFormat
@@ -15,6 +16,16 @@ from . import theme
 ERRORS = (ValueError, sqlite3.Error, sqlite3.Warning, OverflowError, OSError, re.error)     # what a user can cause; everything else is a bug and is not hidden
 
 
+def later(owner, fn, ms=0):
+    """Calls fn after the current event. The timer belongs to owner and dies with it: a call for a closed screen can crash Qt."""
+    timer = QTimer(owner)
+    timer.setSingleShot(True)
+    timer.timeout.connect(fn)
+    timer.timeout.connect(timer.deleteLater)
+    timer.start(ms)
+    return timer
+
+
 def set_kind(widget, **properties):
     """Properties choose rules of the style sheet, see theme.py."""
     for name, value in properties.items():
@@ -26,7 +37,7 @@ def set_kind(widget, **properties):
 
 def button(text, fn, kind='', tip='', name='', icon=None, checkable=False):
     """kind: primary (the main action), danger, lead (first action of a toolbar), quiet, plain, choice (a line of a list)"""
-    b = QPushButton(text)
+    b = QPushButton(text.replace('&', '&&'))                # & would mark a key, and names from a database may contain it
     b.clicked.connect(lambda *_: fn())
     b.setProperty('kind', kind)
     b.setToolTip(tip)
@@ -56,7 +67,7 @@ def fill_menu(menu, items):
         if item is None:
             menu.addSeparator()
             continue
-        action = QAction(item[0], menu)
+        action = QAction(item[0].replace('&', '&&'), menu)
         action.triggered.connect(lambda *_, fn=item[1]: fn())
         action.setEnabled(item[2] if len(item) > 2 else True)
         menu.addAction(action)
@@ -149,7 +160,7 @@ class Flow(QWidget):
     def eventFilter(self, watched, event):
         if event.type() in (QEvent.ShowToParent, QEvent.HideToParent, QEvent.LayoutRequest) and not self.waiting:
             self.waiting = True
-            QTimer.singleShot(0, self._again)
+            later(self, self._again)
         return False
 
     def _again(self):
@@ -257,7 +268,8 @@ def select(options, value=None, on_change=None, name=''):
 
 
 def check(text, checked=False, on_change=None):
-    c = QCheckBox(text)
+    c = QCheckBox(text.replace('&', '&&'))
+    c.setAccessibleName(text)
     c.setChecked(bool(checked))
     if on_change:
         c.toggled.connect(on_change)
@@ -320,7 +332,7 @@ class SqlColors(QSyntaxHighlighter):
         whole = self.document().toPlainText()
         if whole != self.text:
             self.text, self.kinds = whole, [t for t in tokenize(whole) if t.kind in ('keyword', 'string', 'number', 'comment')]
-            QTimer.singleShot(0, self.rehighlight)          # a string opened here changes the lines below
+            later(self, self.rehighlight)                   # a string opened here changes the lines below
         start = self.currentBlock().position()
         end, formats = start + len(text), self.formats()
         for t in self.kinds:
@@ -363,7 +375,7 @@ def plain_table(columns, rows, max_rows=None):
             else:
                 text = T('BLOB, {0} bytes', f'{len(v):,}') if isinstance(v, bytes) else '' if v is None else v if isinstance(v, str) else text_of(v)
                 item = QTableWidgetItem(text)
-                item.setToolTip(text if len(text) > 40 else '')
+                item.setToolTip(f'<span>{escape(text)}</span>' if len(text) > 40 else '')
                 t.setItem(r, c, item)
     t.resizeColumnsToContents()
     for c in range(len(columns)):
@@ -451,7 +463,7 @@ class Toast(QFrame):
         width = min(340, QFontMetrics(message.font()).horizontalAdvance(text) + 12)
         message.setMinimumWidth(width)
         self.adjustSize()
-        QTimer.singleShot(9000 if error else 3500, self.close)
+        later(self, self.close, 9000 if error else 3500)
 
 
 class FindBar(QFrame):

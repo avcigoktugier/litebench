@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QEventLoop, QObject, QPoint, QProcess, Qt, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QObject, QPoint, QProcess, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QPlainTextEdit, QSpinBox, QSplitter, QStackedWidget, QTextEdit, QVBoxLayout, QWidget
 
@@ -21,7 +21,7 @@ from ..core.i18n import DATA, T
 from . import prefs as preferences
 from . import theme
 from .prefs import Prefs, write_file
-from .widgets import ERRORS, Dialog, Toast, ask, button, column, confirm, field, label, line_edit, menu_button, plain_table, row, select, set_kind, tab_button
+from .widgets import ERRORS, Dialog, Toast, ask, button, column, confirm, field, label, later, line_edit, menu_button, plain_table, row, select, set_kind, tab_button
 
 DATABASES = '*.db *.sqlite *.sqlite3 *.db3 *.s3db *.sl3'
 
@@ -108,10 +108,10 @@ class Window(QWidget):
         if self.session:
             self.session.show_notice(bool(restored))
         for f in files:
-            QTimer.singleShot(0, lambda f=f: self.open_any(f))
+            later(self, lambda f=f: self.open_any(f))
         welcome = self._module('welcome')
         if welcome and not files:
-            QTimer.singleShot(300, lambda: welcome.maybe_show(self, bool(restored)))
+            later(self, lambda: welcome.maybe_show(self, bool(restored)), 300)
 
     # ---------------------------------------------------------------- building the window
 
@@ -398,6 +398,9 @@ class Window(QWidget):
         wide = self.width() >= 1470                         # otherwise only the icon, so that the bar keeps one line
         self.search.setText(T('Search commands') + '    Ctrl K' if wide else '')
         self.search.setToolTip('' if wide else T('Search commands') + ' (Ctrl+K)')
+        narrow = self.width() < 1240
+        self.revert_button.setText(T('Revert') if narrow else T('Revert Changes'))
+        self.write_button.setText(T('Write') if narrow else T('Write Changes'))
         self._place_toasts()
 
     def attempt(self, fn):
@@ -429,7 +432,7 @@ class Window(QWidget):
                     self.stop_button.show()
                     self.state_label.hide()
                 app.processEvents(QEventLoop.AllEvents, 5)
-            return self.stopped
+            return self.stopped and db.can_stop             # see Database.step
 
         app.installEventFilter(quiet)
         db.set_progress(beat, 5000)
@@ -511,6 +514,8 @@ class Window(QWidget):
 
     def _attached(self):
         """The window follows the new database."""
+        if self.session:
+            self.session.linked()
         if hasattr(self.dock, 'add_log'):
             self.db.on_log = self.dock.add_log
         self.status()
@@ -605,6 +610,8 @@ class Window(QWidget):
         try:
             write_file(self.path, self.file_bytes())
             self.db.unsaved = False
+            if self.session:
+                self.session.linked()
             self.toast(T('Saved to {0}.', self.db.name))
             for a in self.db.attached:                      # attached files are written only if they really changed
                 data = self.db.attached_bytes(a.schema)
@@ -624,6 +631,8 @@ class Window(QWidget):
             def run():
                 write_file(path, self.file_bytes())
                 self.path, self.db.name, self.db.unsaved = Path(path).resolve(), Path(path).name, False
+                if self.session:
+                    self.session.linked()
                 self.add_recent(self.path)
                 self.toast(T('Saved to {0}.', self.db.name))
             self.attempt(run)
@@ -735,6 +744,7 @@ class Window(QWidget):
                 return
         if self.session:
             self.session.save_now()
+            self.session.close()
         event.accept()
 
 
@@ -768,11 +778,13 @@ class CipherFields:
 
 def create(argv, files=()):
     """The application and its window. The tests use this too."""
-    app = QApplication.instance() or QApplication(argv)
-    app.setApplicationName('LiteBench')
-    app.setStyle('Fusion')
-    theme.load_fonts()
-    app.setWindowIcon(theme.app_icon())
+    app = QApplication.instance()
+    if app is None:                                         # once only: changing the style under existing windows can crash Qt
+        app = QApplication(argv)
+        app.setApplicationName('LiteBench')
+        app.setStyle('Fusion')
+        theme.load_fonts()
+        app.setWindowIcon(theme.app_icon())
     prefs = Prefs()
     i18n.use(prefs['language'])
     theme.apply(app, prefs['theme'], prefs)

@@ -415,3 +415,14 @@ def test_same_dump_as_the_javascript_version(library):
 
 def test_sample_is_the_one_of_the_javascript_version(library):
     assert library.value('SELECT count(*) FROM loans') == 420 and SAMPLE
+
+
+def test_a_writing_statement_cannot_be_stopped_while_older_changes_are_pending(people):
+    script(people, "INSERT INTO p(name) VALUES ('Can')")
+    people.set_progress(lambda: people.can_stop, 1000)
+    script(people, 'CREATE TABLE big AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 5000) SELECT i FROM n')
+    assert len(people.steps) == 2 and people.value('SELECT count(*) FROM p') == 4
+    with pytest.raises(sqlite3.OperationalError, match='interrupted'):
+        script(people, 'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n) SELECT count(*) FROM n')
+    people.set_progress(None)
+    assert people.pending and len(people.steps) == 2

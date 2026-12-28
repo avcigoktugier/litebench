@@ -18,7 +18,7 @@ from . import theme
 from .app import Tab
 from .grid import Grid, GridColumn
 from .prefs import ColorChoice
-from .widgets import Dialog, FindBar, Flow, Shortcut, ask, button, check, column, copy_text, field, fill_menu, label, line_edit, menu_button, pager, replace_children, row, select, sql_block, toolbar
+from .widgets import Dialog, FindBar, Flow, Shortcut, ask, button, check, column, copy_text, field, fill_menu, label, later, line_edit, menu_button, pager, replace_children, row, select, sql_block, toolbar
 
 FRESH = {'filters': {}, 'anywhere': '', 'sort': [], 'hidden': [], 'freeze': 0, 'widths': {}, 'formats': {}, 'rules': {}, 'rowid': False, 'viewKey': None, 'encoding': ''}
 RAW = "CASE typeof(%1) WHEN 'text' THEN CAST(%1 AS BLOB) ELSE %1 END"      # the stored bytes, to read them in another encoding
@@ -349,7 +349,7 @@ class DataWindow(QFrame):
 
     def update(self, r, c, value):
         self.app.attempt(lambda: self.db.update_cell(self.page.info, self.page.keys[r], self.grid.columns[c].name, value))
-        QTimer.singleShot(0, lambda: self.app.changed())              # not while Qt still closes the editor of the cell
+        later(self, lambda: self.app.changed())              # not while Qt still closes the editor of the cell
 
     def update_many(self, cells):
         """cells: [(row, column, value)]. Used by paste and by the Delete key."""

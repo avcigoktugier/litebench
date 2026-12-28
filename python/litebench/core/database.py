@@ -18,7 +18,7 @@ from typing import Any, Callable, Optional
 
 from . import ddl
 from .i18n import T
-from .sqltext import ident, literal, real_text, split_statements, to_hex
+from .sqltext import ident, literal, real_text, split_statements, to_hex, tokenize
 
 
 @dataclass
@@ -138,6 +138,7 @@ class Database:
         self.attached = []
         self.functions = {}     # SQL functions written by the user: {name: code}
         self.pending = False    # an open savepoint holds changes that can still be reverted
+        self.can_stop = True    # False while a stopped statement would take older pending changes with it, see step()
         self.unsaved = False    # committed in memory, but not yet written to a file
         self.muted = False
         self.log = []
@@ -247,7 +248,9 @@ class Database:
         self.undone = []
         return result
 
-    def step(self, fn, label):
+    def step(self, fn, label, reading=False):
+        """SQLite rolls back the whole transaction when a writing statement is interrupted. With older changes pending such a
+        statement therefore must not be stopped: can_stop is False meanwhile, and whoever offers a Stop button asks it."""
         if Database.recorder:
             fn = Database.recorder(self, fn) or fn          # session.py notes what fn does
         was_pending = self.pending
@@ -257,6 +260,7 @@ class Database:
             self.steps, self.merged = [], True
         name = f'step_{len(self.steps) + 1}'
         self.run(f'SAVEPOINT {name}')
+        self.can_stop = reading or not was_pending
         try:
             result = fn()
         except BaseException:
@@ -266,6 +270,8 @@ class Database:
                 if not was_pending:
                     self._end_pending()
             raise
+        finally:
+            self.can_stop = True
         self.steps.append(Step(label, datetime.now(), fn))
         return result
 
@@ -366,7 +372,9 @@ class Database:
                         self.baseline = None
         else:
             was_pending, undone = self.pending, self.undone
-            result = self.step(run, re.sub(r'\s+', ' ', sql)[:80])
+            words = {t.text.upper() for t in tokenize(sql) if t.kind == 'keyword'}
+            reading = keyword in ('SELECT', 'WITH', 'VALUES', 'EXPLAIN') and not words & {'INSERT', 'UPDATE', 'DELETE', 'REPLACE'}
+            result = self.step(run, re.sub(r'\s+', ' ', sql)[:80], reading)
             changed = always or before != self.fingerprint()
             if changed:
                 self.undone = []
