@@ -47,6 +47,7 @@ const Browse = {
     this.node = el('div', { class: 'browse' }, this.tools, this.find.node, this.grid.node, this.foot);
     this.node.addEventListener('keydown', e => {
       if (e.key === 'f' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.find.show(); }
+      if (e.key === 'F4') { e.preventDefault(); RecordForm.edit(); }
       if (e.key === 'F3') { e.preventDefault(); this.find.go((p, b) => this.findNext(p, b), e.shiftKey); }
     });
   },
@@ -64,11 +65,11 @@ const Browse = {
     this.tools.replaceChildren(
       el('label', { class: 'inline' }, 'Table ', select(names.map(n => [n, Database.label(n)]), this.table, v => { this.open(v); this.show(); }, { id: 'browseTable', disabled: !names.length })),
       el('input', { type: 'text', id: 'anywhere', placeholder: 'Filter any column', 'aria-label': 'Filter any column', value: s.anywhere, oninput: e => { s.anywhere = e.target.value; this.later(); } }),
-      this.addButton = button('New Record', () => this.newRecord()),
+      this.addButton = button('New Record', () => RecordForm.create()),
       this.deleteButton = button('Delete Record', () => this.deleteRecords()),
       button('Clear Filters', () => { s.filters = {}; s.anywhere = ''; this.offset = 0; this.show(); }),
       button('Find', () => this.find.show(), { title: 'Ctrl+F' }),
-      menu('Record', [['Insert row of defaults', () => this.insert({})], ['Duplicate row', () => this.duplicate()], ['Copy with column names', () => copyText(this.grid.selectionText('names'))], ['Copy as INSERT', () => copyText(this.grid.selectionText('insert'))], ['Follow foreign key', () => this.grid.cell && this.follow(...this.grid.cell)], ['Show rows that refer to this', () => this.referring()]]),
+      menu('Record', [['Edit in form', () => RecordForm.edit()], ['Insert row of defaults', () => this.insert({})], ['Duplicate row', () => this.duplicate()], ['Copy with column names', () => copyText(this.grid.selectionText('names'))], ['Copy as INSERT', () => copyText(this.grid.selectionText('insert'))], ['Follow foreign key', () => this.grid.cell && this.follow(...this.grid.cell)], ['Show rows that refer to this', () => this.referring()]]),
       this.columnMenu,
       menu('View', [['Refresh', () => this.load(true)], ['Clear sorting', () => { s.sort = []; this.load(true); }], [s.rowid ? 'Hide rowid' : 'Show rowid', () => { s.rowid = !s.rowid; this.show(); }], ['Show all columns', () => { s.hidden = []; s.freeze = 0; this.load(true); }], ['Find column', () => this.findColumn()],
         [s.viewKey ? 'Lock view editing' : 'Unlock view editing', () => this.unlock()], ['Text encoding', () => this.encodingDialog()], ['Clear all formats', () => { s.formats = {}; s.rules = {}; this.load(true); }], ['Print', () => this.print()]]),
@@ -116,7 +117,7 @@ const Browse = {
     this.addButton.disabled = this.deleteButton.disabled = !info.editable;
     const go = el('input', { type: 'number', min: 1, max: total, 'aria-label': 'Go to row', placeholder: 'Row', class: 'goto', onchange: e => this.goTo(Number(e.target.value)) });
     this.foot.replaceChildren(pager(this.offset, Prefs.pageSize, total, o => { this.offset = o; this.load(); this.grid.node.scrollTop = 0; }), go,
-      this.range, el('span', { class: 'hint' }, `${info.editable ? 'Double-click to edit. ' : 'Read-only. '}Filters: text, =x, >5, 10~20, =NULL, /regex/`));
+      this.range, el('span', { class: 'hint' }, `${info.editable ? 'Double-click to edit, F4 for a form. ' : 'Read-only. '}Filters: text, =x, >5, 10~20, =NULL, /regex/`));
     if (this.grid.cell) this.sendCell(...this.grid.cell); else Dock.setCell(null);
     Dock.setData(info.columns.map(c => c.name), rows, () => App.db.browse(this.table, { ...this.options(), limit: Infinity, offset: 0 }).rows);
   },
@@ -163,31 +164,6 @@ const Browse = {
     const single = info.columns.filter(c => c.pk).length === 1;
     const copy = r => Object.fromEntries(info.columns.map((c, i) => [c, this.page.rows[r][i]]).filter(([c]) => !c.generated && !(c.pk && single && c.type.toUpperCase() === 'INTEGER')).map(([c, v]) => [c.name, v]));
     if (attempt(() => rows.forEach(r => App.db.insertRow(info, copy(r))))) this.toEnd(); else App.changed();
-  },
-  async newRecord() {
-    const { info } = this.page, inputs = [], preview = el('div');
-    const values = () => Object.fromEntries(inputs.filter(([, i]) => i.value !== '').map(([n, i]) => [n, i.value]));
-    const update = () => { const v = values(), names = Object.keys(v); preview.replaceChildren(sqlBlock(`INSERT INTO ${Database.table(info.name)}` + (names.length ? ` (${names.map(SqlText.ident).join(', ')}) VALUES (${Object.values(v).map(SqlText.literal).join(', ')})` : ' DEFAULT VALUES'))); };
-    const body = el('div', { class: 'record' }, info.columns.filter(c => !c.generated).map(c => {
-      const link = this.links.find(l => l[0] === c.name), id = 'choices-' + inputs.length;
-      const input = el('input', { type: 'text', oninput: update, list: link ? id : null, placeholder: c.dflt ? `default: ${c.dflt}` : c.pk && c.type.toUpperCase() === 'INTEGER' ? 'automatic' : c.notnull ? 'required' : 'NULL' });
-      inputs.push([c.name, input]);
-      const f = field(c.name, input, [c.type, c.notnull && 'not null', link && `refers to ${link[1]}`].filter(Boolean).join(', '));
-      if (link) f.append(this.choices(id, link));
-      return f;
-    }));
-    update();
-    if (await dialog(`New record in ${Database.label(info.name)}`, [el('p', { class: 'hint' }, 'Fields left empty get their default value or NULL.'), body, preview], { ok: 'Insert', onOk: () => App.db.insertRow(info, values()) })) this.toEnd();
-  },
-  /** Suggestions for a foreign key: the key and the first text column of the other table. */
-  choices(id, [, parent, to]) {
-    const list = el('datalist', { id }), [schema] = Database.split(this.table), name = (schema === 'main' ? '' : schema + Database.SEP) + parent;
-    try {
-      const info = App.db.describe(name), key = to || info.columns.find(c => c.pk)?.name, text = info.columns.find(c => !c.pk && Database.affinity(c.type) === 'TEXT');
-      const rows = App.db.query(`SELECT ${SqlText.ident(key)}, ${text ? SqlText.ident(text.name) : 'NULL'} FROM ${Database.table(name)} LIMIT 500`, [], { log: false }).rows;
-      list.append(...rows.map(r => el('option', { value: Database.text(r[0]) }, r[1] === null ? '' : String(r[1]))));
-    } catch { /* the other table is missing */ }
-    return list;
   },
   deleteRecords() {
     const rows = this.grid.selectedRows();
