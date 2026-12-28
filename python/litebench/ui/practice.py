@@ -21,8 +21,7 @@ from ..core.i18n import T
 from ..core.sqltext import format_sql, ident
 from . import theme
 from .prefs import home, write_file
-from .widgets import (ERRORS, Dialog, Flow, Shortcut, SqlColors, ask, button, check, column, confirm, copy_text, field, label, later, line_edit, plain_table,
-                      replace_children, row, scroll, select, separator, set_kind, sql_block)
+from .widgets import ERRORS, Dialog, Flow, Shortcut, SqlColors, ask, button, check, column, confirm, copy_text, field, label, later, line_edit, plain_table, replace_children, row, scroll, select, separator, set_kind, sql_block
 
 DATABASES = '*.db *.sqlite *.sqlite3 *.db3 *.s3db *.sl3'
 SECONDS = 5                             # a solution that runs longer is refused, because students would wait for it with every answer
@@ -523,7 +522,7 @@ class Practice(QWidget):
         set_kind(self.message, role=role)
 
     def _rows(self, columns, rows):
-        return [plain_table(columns, rows[:20]), label(T('{0} more rows.', len(rows) - 20), 'hint') if len(rows) > 20 else None]
+        return [plain_table(columns, rows[:20], null='NULL'), label(T('{0} more rows.', len(rows) - 20), 'hint') if len(rows) > 20 else None]
 
     def check(self):
         """Checks the answer in the box."""
@@ -610,7 +609,7 @@ class Practice(QWidget):
         def first_rows(t, n):
             db = course.databases[0]
             r = db.query(f'SELECT * FROM {ident(t)} LIMIT 10', log=False)
-            return column(label(T('The first 10 of {0} rows.', n) if n > 10 else practice.count_rows(n) + '.', 'hint'), plain_table(r.columns, r.rows))
+            return column(label(T('The first 10 of {0} rows.', n) if n > 10 else practice.count_rows(n) + '.', 'hint'), plain_table(r.columns, r.rows, null='NULL'))
 
         def tables():
             db, out = course.databases[0], []

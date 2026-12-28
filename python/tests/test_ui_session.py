@@ -1,11 +1,10 @@
 """The session comes back at the next start, and the command palette."""
 import pytest
 import ui
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
-
 from litebench.core.sqltext import split_statements
 from litebench.ui import palette
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 
 
 def again(window, home):

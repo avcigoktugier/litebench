@@ -4,7 +4,6 @@ import io
 import zipfile
 
 import pytest
-
 from litebench.core import xlsx
 
 openpyxl = pytest.importorskip('openpyxl')

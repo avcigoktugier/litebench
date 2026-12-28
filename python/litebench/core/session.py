@@ -54,7 +54,7 @@ def _notes(db):
         db.session = notes = _Notes()
         # The clock stands still during an action, so that CURRENT_TIMESTAMP gives the same value when it runs again.
         for name, pattern in (('current_timestamp', '%Y-%m-%d %H:%M:%S'), ('current_date', '%Y-%m-%d'), ('current_time', '%H:%M:%S')):
-            db.con.create_function(name, 0, lambda p=pattern: datetime.fromtimestamp(time.time() if notes.now is None else notes.now, timezone.utc).strftime(p))
+            db.register(name, 0, lambda p=pattern: datetime.fromtimestamp(time.time() if notes.now is None else notes.now, timezone.utc).strftime(p))
     return db.session
 
 

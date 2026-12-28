@@ -5,9 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
-
 from litebench.core.palette import Command, search
-
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 

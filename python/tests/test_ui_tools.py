@@ -3,13 +3,12 @@ import re
 
 import pytest
 import ui
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QSpinBox, QTableWidget
-
 from litebench.core.database import Database
 from litebench.core.sqltext import split_statements
 from litebench.ui import files, tools
 from litebench.ui.files import Details
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QSpinBox, QTableWidget
 
 
 @pytest.fixture

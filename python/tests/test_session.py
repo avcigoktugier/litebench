@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 from conftest import script
-
 from litebench.core import ddl, session
 from litebench.core.database import Database
 from litebench.core.session import Store, capture, rebuild
@@ -391,3 +390,15 @@ def test_the_folder_cannot_be_used(library, tmp_path):
     (tmp_path / 'file').write_text('')
     s = Store(tmp_path / 'file')
     assert s.restore() is None and s.save(library) == 'full'
+
+
+def test_the_clock_still_stands_after_another_page_size():
+    from litebench.core import session
+    db = Database()
+    db.import_sql("CREATE TABLE t(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, x)")
+    db.commit()
+    db.set_pragma('page_size', 1024)
+    assert ('current_timestamp', 0) in db._callables
+    db.insert_row(db.describe('t'), {'x': 1})
+    back = session.rebuild(session.capture(db)).db
+    assert back.query('SELECT * FROM t').rows == db.query('SELECT * FROM t').rows and back.pending

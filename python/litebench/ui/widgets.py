@@ -5,8 +5,7 @@ from html import escape
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QKeySequence, QSyntaxHighlighter, QTextCharFormat
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QTableWidget,
-                               QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget
 
 from ..core.database import text_of
 from ..core.i18n import T
@@ -370,8 +369,8 @@ def sql_block(sql, prefs=None, max_height=0):
     return e
 
 
-def plain_table(columns, rows, max_rows=None):
-    """A small table to look at. A cell may be a widget."""
+def plain_table(columns, rows, max_rows=None, null=''):
+    """A small table to look at. A cell may be a widget. null: the text for NULL"""
     rows = list(rows)
     t = QTableWidget(len(rows), len(columns))
     t.setHorizontalHeaderLabels([str(c) for c in columns])
@@ -385,7 +384,7 @@ def plain_table(columns, rows, max_rows=None):
             if isinstance(v, QWidget):
                 t.setCellWidget(r, c, v)
             else:
-                text = T('BLOB, {0} bytes', f'{len(v):,}') if isinstance(v, bytes) else 'NULL' if v is None else v if isinstance(v, str) else text_of(v)
+                text = T('BLOB, {0} bytes', f'{len(v):,}') if isinstance(v, bytes) else null if v is None else v if isinstance(v, str) else text_of(v)
                 item = QTableWidgetItem(text)
                 item.setToolTip(f'<span>{escape(text)}</span>' if len(text) > 40 else '')
                 t.setItem(r, c, item)

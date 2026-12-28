@@ -4,7 +4,6 @@ from datetime import datetime
 
 import pytest
 from conftest import SAMPLE
-
 from litebench.core import recordform as form
 from litebench.core.database import Column, Database
 from litebench.core.recordform import Link

@@ -12,7 +12,7 @@ import sqlite3
 import tempfile
 import time
 import unicodedata
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Callable, Optional
 
@@ -159,10 +159,11 @@ class Database:
         self.query('SELECT count(*) FROM sqlite_master', log=False)     # fails here if this is no database
         self.con.create_function('regexp', 2, lambda p, t: 0 if t is None else int(re.search(p, text_of(t)) is not None), deterministic=True)
         self.con.create_function('fold', 1, lambda v: None if v is None or isinstance(v, bytes) else fold(text_of(v)), deterministic=True)
-        for name, fn in self._callables.items():
-            self.con.create_function(name, -1, fn)
+        for (name, arguments), fn in self._callables.items():
+            self.con.create_function(name, arguments, fn)
 
-    CONNECTION_SETTINGS = ('foreign_keys', 'recursive_triggers', 'ignore_check_constraints', 'automatic_index', 'secure_delete', 'query_only')
+    CONNECTION_SETTINGS = ('foreign_keys', 'recursive_triggers', 'ignore_check_constraints', 'automatic_index', 'secure_delete', 'synchronous', 'temp_store', 'fullfsync', 'checkpoint_fullfsync',
+                           'journal_size_limit', 'wal_autocheckpoint', 'query_only')
 
     def _reconnect(self, data):
         """Loads other content. A new connection is needed for that: loading a file with another page size into the old one
@@ -245,9 +246,20 @@ class Database:
     def interrupt(self):
         self.con.interrupt()
 
+    def register(self, name, arguments, fn):
+        """Makes a Python function known to SQL, also for a later connection of this database. arguments: their number, or -1."""
+        self.con.create_function(name, arguments, fn)
+        self._callables[name, arguments] = fn
+
     def add_function(self, name, fn, code):
-        self.con.create_function(name, -1, fn)
-        self._callables[name], self.functions[name] = fn, code
+        self.register(name, -1, fn)
+        self.functions[name] = code
+
+    def remove_function(self, name):
+        """SQLite keeps the name, but every call fails from now on."""
+        self.con.create_function(name, -1, None)
+        self._callables.pop((name, -1), None)
+        self.functions.pop(name, None)
 
     # ---------------------------------------------------------------- Write / Revert Changes
 

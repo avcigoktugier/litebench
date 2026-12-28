@@ -12,7 +12,7 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QTextCursor, QTextDocument, QTextOption
+from PySide6.QtGui import QFont, QFontMetrics, QPainter, QTextCursor, QTextDocument, QTextOption
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QTabBar, QVBoxLayout, QWidget
 
@@ -26,8 +26,8 @@ from . import theme
 from .app import Tab
 from .grid import Grid, GridColumn
 from .prefs import home, write_file
-from .widgets import SqlColors as Colors
 from .widgets import ERRORS, FindBar, Shortcut, ask, button, check, column, confirm, copy_text, field, fill_menu, from_qt, label, line_edit, menu_button, pager, row, set_kind, sql_block, to_qt, toolbar
+from .widgets import SqlColors as Colors
 
 EXAMPLE = '''-- The five most borrowed books
 SELECT b.title, a.name AS author, count(*) AS loans

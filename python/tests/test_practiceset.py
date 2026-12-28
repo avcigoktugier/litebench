@@ -8,7 +8,6 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-
 from litebench.core import csvtext, practice, practiceset
 from litebench.core.database import Database
 from litebench.core.practiceset import Storage

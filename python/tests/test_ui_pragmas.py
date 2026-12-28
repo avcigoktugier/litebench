@@ -1,10 +1,9 @@
 import pytest
-from ui import click, close_window, find, open_window, wait
-
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QTableWidget
+from ui import click, close_window, find, open_window, wait
 
 
 @pytest.fixture
@@ -52,14 +51,20 @@ def test_change_settings(window):
     assert db.pragma('foreign_keys') == 0 and toast(window) == 'foreign_keys is now 0.'
     type_into(tab, 'user_version', '42')
     assert db.pragma('user_version') == 42 and db.unsaved
-    choose(tab, 'page_size', '8192')
-    assert db.pragma('page_size') == 8192 and any('of 8192 bytes' in t for t in texts(tab)) and db.value('SELECT count(*) FROM loans') == 420
     choose(tab, 'auto_vacuum', '1')
     assert db.pragma('auto_vacuum') == 1
     choose(tab, 'journal_mode', 'wal')
     assert db.wal
     choose(tab, 'journal_mode', 'truncate')
     assert toast(window) == 'SQLite keeps journal_mode at delete.' and tab.inputs['journal_mode'].currentData() == 'delete'
+
+
+def test_page_size(window):
+    tab, db = window.tabs['pragmas'], window.db
+    choose(tab, 'page_size', '8192')
+    assert db.pragma('page_size') == 8192 and any('of 8192 bytes' in t for t in texts(tab)) and db.value('SELECT count(*) FROM loans') == 420
+    window.show_tab('structure')
+    assert window.tabs['structure'].objects
 
 
 def test_like_is_read_from_its_effect(window):

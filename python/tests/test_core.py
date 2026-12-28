@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from conftest import SAMPLE, script
-
 from litebench.core import csvtext, ddl, sqltext
 from litebench.core.database import Database, fold
 

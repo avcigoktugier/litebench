@@ -3,13 +3,12 @@ import random
 
 import pytest
 import ui
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
-
 from litebench.core.database import Database
 from litebench.ui import prefs, welcome
 from litebench.ui.welcome import Box, place
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 CARD, DESK = (310, 200), (1360, 820)
 

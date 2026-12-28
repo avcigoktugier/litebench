@@ -10,13 +10,12 @@ from pathlib import Path
 
 import pytest
 import ui
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLineEdit, QPlainTextEdit
-
 from litebench.core import xlsx
 from litebench.core.database import Database
 from litebench.ui import files
 from litebench.ui.grid import Grid
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLineEdit, QPlainTextEdit
 
 
 @pytest.fixture

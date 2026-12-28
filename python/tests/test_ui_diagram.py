@@ -1,8 +1,6 @@
 import xml.etree.ElementTree as ET
 
 import pytest
-from ui import click, close_window, in_dialog, open_window, wait
-
 from litebench.core import analysis
 from litebench.core.database import Database
 from litebench.ui import diagram, structure
@@ -10,6 +8,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel
+from ui import click, close_window, in_dialog, open_window, wait
 
 
 @pytest.fixture

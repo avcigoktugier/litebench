@@ -618,8 +618,7 @@ class Tools(Tab):
 
         def remove(n):
             if confirm(self.app, T('Delete {0}?', n), T('SQL that uses this function will stop working.'), T('Delete')):
-                self.db.con.create_function(n, -1, None)    # every call fails from now on; after a restart the name is unknown
-                self.db.functions.pop(n, None)
+                self.db.remove_function(n)
                 keep([f for f in prefs['functions'] if f['name'] != n])
         saved = [Details(f['name'], sql_block(f['code']), row(button(T('Edit'), lambda f=f: fill(f['name'], f['code'])), button(T('Delete'), lambda f=f: remove(f['name'])), 'stretch'), opened=True) for f in prefs['functions']]
         return [label(T('Adds your own functions to SQL, written in Python. This replaces the loadable extensions of DB Browser for SQLite. Two functions are always there: regexp, used by REGEXP, and fold, which removes accents and capitals.')),

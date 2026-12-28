@@ -3,12 +3,11 @@ import re
 
 import pytest
 import ui
+from litebench.core.sqltext import split_statements
+from litebench.ui import browse
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit
-
-from litebench.core.sqltext import split_statements
-from litebench.ui import browse
 
 
 @pytest.fixture

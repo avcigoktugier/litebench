@@ -3,12 +3,11 @@ import sqlite3
 
 import pytest
 import ui
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QComboBox, QLineEdit
-
 from litebench.core.database import Database
 from litebench.core.sqltext import split_statements
 from litebench.ui import app, prefs
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QComboBox, QLineEdit
 
 
 @pytest.fixture

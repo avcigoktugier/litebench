@@ -7,8 +7,7 @@ from typing import NamedTuple
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QFont, QFontMetrics, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
-from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QGridLayout, QMenu, QPlainTextEdit, QScrollArea, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QFrame, QGridLayout, QMenu, QPlainTextEdit, QScrollArea, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from ..core import ddl
 from ..core.database import Database, fold
@@ -16,8 +15,7 @@ from ..core.i18n import T
 from ..core.sqltext import ident, split_statements, tokenize
 from . import theme
 from .app import Tab
-from .widgets import (ERRORS, Dialog, Flow, Shortcut, SqlColors, button, check, column, confirm, copy_text, field, fill_menu, label, line_edit, menu_button, plain_table, row, scroll, select, sql_block,
-                      toolbar)
+from .widgets import ERRORS, Dialog, Flow, Shortcut, SqlColors, button, check, column, confirm, copy_text, field, fill_menu, label, line_edit, menu_button, plain_table, row, scroll, select, sql_block, toolbar
 
 KEY, NOTE, SECTION = Qt.UserRole, Qt.UserRole + 1, Qt.UserRole + 2      # data of a line in the tree: 'table:books', the small text on the right, is it a title
 TYPES = ['INTEGER', 'TEXT', 'REAL', 'NUMERIC', 'BLOB', 'DATE', 'BOOLEAN']
@@ -618,7 +616,7 @@ class ColumnLine:
             self.ticks[key] = c = check('', getattr(init, key), self._auto if key == 'ai' else changed)
             c.setAccessibleName(title)
             c.setToolTip(title)
-            c.setFixedHeight(32)                            # as high as the fields beside it
+            c.setStyleSheet('min-height: 32px;')            # as high as the fields beside it
         self.dflt, self.check = line_edit(init.dflt, on_change=changed), line_edit(init.check, on_change=changed)
         self.dflt.setAccessibleName(T('Default'))
         self.check.setAccessibleName(T('Check'))

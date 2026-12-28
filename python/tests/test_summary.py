@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 from conftest import SAMPLE
-
 from litebench.core import summary
 from litebench.core.database import Database, text_of
 from litebench.core.summary import Value, filter_for, read

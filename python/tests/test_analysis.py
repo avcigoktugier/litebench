@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 from conftest import script
-
 from litebench.core import analysis
 from litebench.core.database import Database
 

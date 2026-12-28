@@ -134,7 +134,7 @@ class Window(QWidget):
         if self.own_buttons:
             self.setWindowFlags(Qt.Window | Qt.CustomizeWindowHint | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint)
             self.setAttribute(Qt.WA_ContentsMarginsRespectsSafeArea, False)
-        self.setMinimumSize(980, 520)
+        self.setMinimumSize(1060, 540)
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1360, screen.width() - 40), min(860, screen.height() - 40))
 
@@ -330,6 +330,7 @@ class Window(QWidget):
         for n, b in self.tab_buttons.items():
             b.setChecked(n == name)
         self.view.setCurrentWidget(self.tab)
+        self.tab.setFocus()                                 # otherwise Qt puts it on the first button
         self._panel()
         if name not in ('browse', 'execute') and hasattr(self.dock, 'set_cell'):
             self.dock.set_cell(None)

@@ -6,7 +6,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from litebench.core import ddl, i18n, templates
 from litebench.core.database import Database
 from litebench.core.sqltext import ident

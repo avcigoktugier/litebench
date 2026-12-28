@@ -4,7 +4,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from litebench.core import cipher
 from litebench.core.database import Database
 

@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-
 from litebench.core import practice
 from litebench.core.i18n import DATA
 

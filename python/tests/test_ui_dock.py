@@ -3,13 +3,12 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from litebench.core.database import Database
+from litebench.ui import dock as module
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QPlainTextEdit, QTreeWidget
-
-from litebench.core.database import Database
-from litebench.ui import dock as module
 from ui import click, close_window, find, in_dialog, open_window, shot, wait
 
 PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000 1f15c489 0000000d49444154789c6360f8cfc0f01f0005000 1ff89993d1d 0000000049454e44ae426082'.replace(' ', ''))

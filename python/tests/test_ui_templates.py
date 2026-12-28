@@ -1,10 +1,9 @@
 """The dialog "New database"."""
 import pytest
 import ui
-from PySide6.QtWidgets import QCheckBox, QLabel, QRadioButton
-
 from litebench.core import templates as core
 from litebench.ui import templates
+from PySide6.QtWidgets import QCheckBox, QLabel, QRadioButton
 
 
 @pytest.fixture

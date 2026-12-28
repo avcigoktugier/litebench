@@ -1,6 +1,4 @@
 import pytest
-from ui import choose, click, close_window, find, in_dialog, open_window, wait
-
 from litebench.core.database import Database
 from litebench.ui import structure
 from litebench.ui.structure import SECTION, Choice, split_constraints
@@ -8,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QTableWidget
+from ui import choose, click, close_window, find, in_dialog, open_window, wait
 
 
 @pytest.fixture
