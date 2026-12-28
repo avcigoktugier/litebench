@@ -89,6 +89,7 @@ class Database {
   }
 
   step(fn, label) {
+    fn = Database.recorder?.(this, fn) || fn;           // session.js notes what fn does
     const wasPending = this.pending;
     this.beginPending();
     if (this.steps.length >= 200) {                      // SQLite slows down with very many savepoints

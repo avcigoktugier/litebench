@@ -205,3 +205,7 @@ dialog form { display: grid; gap: 14px; padding: 20px; } dialog h2 { font-size: 
   .editor { flex-basis: 220px; } nav { padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* session */
+.session-notice { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--line); border-inline-start: 4px solid var(--leaf); flex: none; font-size: 14px; }
+.session-notice.lost { border-inline-start-color: var(--brick); }
+.session-notice p { flex: 1 1 260px; } .session-notice button { min-height: 30px; padding-block: 2px; }
