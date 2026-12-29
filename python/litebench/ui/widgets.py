@@ -4,7 +4,7 @@ import sqlite3
 from html import escape
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QKeySequence, QSyntaxHighlighter, QTextCharFormat
+from PySide6.QtGui import QAction, QColor, QFontMetrics, QKeySequence, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget
 
 from ..core.database import text_of
@@ -45,17 +45,7 @@ def button(text, fn, kind='', tip='', name='', icon=None, checkable=False):
     b.setAccessibleName(text or tip)
     b.setCursor(Qt.PointingHandCursor)
     if icon:
-        b.setIcon(theme.icon(icon))
-    return b
-
-
-def tab_button(text, fn):
-    """One of a row of tabs. The chosen one is bold, and the others are made wide enough for that."""
-    b = button(text, fn, checkable=True)
-    font = QFont(theme.FAMILY)
-    font.setPixelSize(15)
-    font.setBold(True)
-    b.bold_width = QFontMetrics(font).horizontalAdvance(text)
+        theme.set_icon(b, icon, 'on_brick' if kind in ('primary', 'danger') else 'ink')
     return b
 
 
@@ -91,12 +81,15 @@ class MenuButton(QToolButton):
             later(self, self.showMenu)
 
 
-def menu_button(text, items, kind='quiet'):
+def menu_button(text, items, kind='quiet', icon=None):
     """A button that opens a list of actions. items may be a function, then the list is made anew each time it opens."""
     b = MenuButton()
     b.setText(text)
     b.setProperty('kind', kind)
     b.setPopupMode(QToolButton.InstantPopup)
+    if icon:
+        b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        theme.set_icon(b, icon)
     b.setAccessibleName(text)
     b.setFocusPolicy(Qt.StrongFocus)
     menu = QMenu(b)
