@@ -609,12 +609,14 @@ class Window(QWidget):
         return cipher.encrypt(self.db.with_reserve(self.cipher.reserve, self.cipher.page_size), self.password, self.cipher)
 
     def write(self):
-        if self.db.read_only or not self.attempt(self.db.commit):
+        if self.db.read_only:
             return
-        self.changed(True)
         if not self.path:
             self.save_as()
             return
+        if not self.attempt(self.db.commit):
+            return
+        self.changed(True)
         try:
             write_file(self.path, self.file_bytes())
             self.db.unsaved = False
@@ -632,10 +634,10 @@ class Window(QWidget):
         self.status()
 
     def save_as(self):
-        if not self.attempt(self.db.commit):
-            return
         path, _ = QFileDialog.getSaveFileName(self, T('Save database as'), str(self.path or self.db.name), f"{T('SQLite databases')} ({DATABASES});;{T('All files')} (*)")
-        if path:
+        if not path:                                        # cancelled: the pending changes and their Undo stay
+            return
+        if self.attempt(self.db.commit):
             def run():
                 write_file(path, self.file_bytes())
                 self.path, self.db.name, self.db.unsaved = Path(path).resolve(), Path(path).name, False

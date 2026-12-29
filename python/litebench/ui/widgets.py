@@ -72,9 +72,28 @@ def fill_menu(menu, items):
         menu.addAction(action)
 
 
+class MenuButton(QToolButton):
+    """Opens its menu when the mouse is released, not when it is pressed: in a window with ExpandedClientAreaHint Qt 6.12
+    closes a menu that is already open at the moment of the release, so it would only flash."""
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.setDown(True)
+        else:
+            super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() != Qt.LeftButton:
+            return super().mouseReleaseEvent(event)
+        pressed = self.isDown()
+        self.setDown(False)
+        if pressed and self.rect().contains(event.position().toPoint()):
+            later(self, self.showMenu)
+
+
 def menu_button(text, items, kind='quiet'):
     """A button that opens a list of actions. items may be a function, then the list is made anew each time it opens."""
-    b = QToolButton()
+    b = MenuButton()
     b.setText(text)
     b.setProperty('kind', kind)
     b.setPopupMode(QToolButton.InstantPopup)
